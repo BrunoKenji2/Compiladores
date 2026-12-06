@@ -106,7 +106,7 @@ char *  converteInst(NoInstrucao * ins){
                 strcpy(opcode,"001100");
                 break;
             case HALT:
-                // Controle.v:636. Os campos de registrador sao ignorados pelo
+                // Controle.v:577. Os campos de registrador sao ignorados pelo
                 // hardware (o bloco zera writeRegs, memWrite, jump e branch).
                 strcpy(opcode,"011110");
                 break;
@@ -177,6 +177,10 @@ char *  converteInst(NoInstrucao * ins){
             strcpy(opcode,"011001");
         }else if(ins->inst == SW){
             strcpy(opcode,"011010");
+        }else if(ins->inst == LHD){
+            strcpy(opcode,"001001"); // Controle.v: rt <- hd[rs+imm]
+        }else if(ins->inst == SWI){
+            strcpy(opcode,"001010"); // Controle.v: iram[rs+imm] <- rt (o mesmo opcode de SGET/ANDI/SGETI, B-15)
         }else if(ins->inst == LUI){
             strcpy(opcode,"010101");
         }
@@ -212,9 +216,16 @@ char *  converteInst(NoInstrucao * ins){
             strcat(binario,rs);
             strcat(binario,rt);
             strcat(binario,imediato);
-            
+
+        }else if(ins->inst == SECAO){
+            // ../ProcessadorMips/Controle.v: secao <- rs[3:0], so no SO (builtin definirSecao)
+            strcpy(opcode,"100111");
+            strcpy(rs,decimalParaBinario(ins->reg1,6));
+            strcpy(binario,opcode);
+            strcat(binario,rs);
+            strcat(binario,"00000000000000000000");
         }
-        
+
     }else if(ins->tipo == 4){
         // inst LCD
         if(ins->inst == SETLCD){

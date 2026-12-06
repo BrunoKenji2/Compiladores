@@ -25,11 +25,14 @@ int teste;
 int numeroDeParametros = 0;
 int flagAlocGlobal = 1; // flag para saber se eu estou alocando variaveis globais ou nao
 int flagAlocacaoParam = 0; // flag para saber se eu estou alocando parametros ou nao
-char * ListaInstStr[44] = {"add","addi","sub","subi","mult","multi","div","divi","and","andi","or","ori",
+char * ListaInstStr[47] = {"add","addi","sub","subi","mult","multi","div","divi","and","andi","or","ori",
 "slt","sgt","slet","sget","set","sdt","sgti","sleti","sgeti","seti","sdti","sll","srl","slti",
-"mod","jr","modi","bltz","bgtz","beqz","beq","bne","lw","sw","jump","jal","halt","nop","input","output","lui","setLcd"};
+"mod","jr","modi","bltz","bgtz","beqz","beq","bne","lw","sw","jump","jal","halt","nop","input","output","lui","setLcd","lhd","swi","secao"};
 
-char * ListaRegStr[32] = {"r0","r1","r2","r3","r4","r5","r6","r7","r8","r9","r10","r11","r12","r13","r14","r15","r16","r17","r18","r19","r20","r21","r22","r23","r24","r25","r26","r27","r28","r29","r30","r31"};
+// 32..63 so aparecem em salvaContexto/restauraContexto: no SO, o registrador
+// 32 + r e o registrador r do programa (../ProcessadorMips/CPU.v, bit 5 do banco).
+char * ListaRegStr[64] = {"r0","r1","r2","r3","r4","r5","r6","r7","r8","r9","r10","r11","r12","r13","r14","r15","r16","r17","r18","r19","r20","r21","r22","r23","r24","r25","r26","r27","r28","r29","r30","r31",
+"u0","u1","u2","u3","u4","u5","u6","u7","u8","u9","u10","u11","u12","u13","u14","u15","u16","u17","u18","u19","u20","u21","u22","u23","u24","u25","u26","u27","u28","u29","u30","u31"};
 void insereInstJ(instrucao inst, char * label){
     if(primeiraInstrucao == NULL){
         primeiraInstrucao = (NoInstrucao*)malloc(sizeof(NoInstrucao));
@@ -229,9 +232,14 @@ int pegaLinhaLabel(char * label){
     }
     if(temp != NULL){
         return temp->linha;
-    }else{
-        return -1;
     }
+    // Alvo numerico ("128"): endereco absoluto, usado pelo executar(). Nenhuma
+    // label gerada pelo compilador e so digitos. Devolve no mesmo formato das
+    // labels (linha = endereco + 1), que e o que os chamadores esperam.
+    if(label[0] != '\0' && strspn(label,"0123456789") == strlen(label)){
+        return atoi(label) + 1;
+    }
+    return -1;
 }
 
 escopos * criaEscopo(char* nome){
@@ -514,6 +522,65 @@ int dobraConst(Quad* q){
                 }else if(pilhaParam->topo->tipo == 1){
                     // desempilha o registrador e joga no output -- tipo = 1 => output é um registrador
                     insereInstIO(OUTPUT,pegaRegistrador(desempilhar(pilhaParam)));
+                }
+            }else if(!strcmp(q->arg1.conteudo.nome,"lerHD")){
+                // lerHD(endereco): $rf <- hd[endereco]. LHD rt, imm(rs), como o LW.
+                if(pilhaParam->topo->tipo == 0){
+                    insereInstI(LHD,$zero,$rf,desempilhar(pilhaParam));   // endereco constante
+                }else{
+                    insereInstI(LHD,pegaRegistrador(desempilhar(pilhaParam)),$rf,"0");
+                }
+            }else if(!strcmp(q->arg1.conteudo.nome,"escreveInstr")){
+                // escreveInstr(endereco, valor): iram[endereco] <- valor. SWI rt, imm(rs),
+                // como o SW. Os parametros saem da pilha ao contrario: valor primeiro.
+                registradores valor;
+                if(pilhaParam->topo->tipo == 0){
+                    insereInstI(ADDI,$zero,$aux,desempilhar(pilhaParam));  // valor constante vai para $aux
+                    valor = $aux;
+                }else{
+                    valor = pegaRegistrador(desempilhar(pilhaParam));
+                }
+                if(pilhaParam->topo->tipo == 0){
+                    insereInstI(SWI,$zero,valor,desempilhar(pilhaParam)); // endereco constante
+                }else{
+                    insereInstI(SWI,pegaRegistrador(desempilhar(pilhaParam)),valor,"0");
+                }
+            }else if(!strcmp(q->arg1.conteudo.nome,"executar")){
+                // executar(endereco): salta para o programa carregado. Constante vira
+                // JAL (o $ra sai no banco do usuario -- PLANO-SO.md, "modo derivado do
+                // PC"); registrador vira JR, para o Marco 3 retomar um processo no EPC.
+                if(pilhaParam->topo->tipo == 0){
+                    insereInstJ(JAL,desempilhar(pilhaParam));
+                }else{
+                    insereInstR(JR,pegaRegistrador(desempilhar(pilhaParam)),$zero,$zero);
+                }
+            }else if(!strcmp(q->arg1.conteudo.nome,"definirSecao")){
+                // definirSecao(s): o programa passa a usar a secao s da RAM. SECAO rs
+                // (so tem efeito no SO); constante passa por $aux.
+                if(pilhaParam->topo->tipo == 0){
+                    insereInstI(ADDI,$zero,$aux,desempilhar(pilhaParam));
+                    insereInstIO(SECAO,$aux);
+                }else{
+                    insereInstIO(SECAO,pegaRegistrador(desempilhar(pilhaParam)));
+                }
+            }else if(!strcmp(q->arg1.conteudo.nome,"salvaContexto")
+                  || !strcmp(q->arg1.conteudo.nome,"restauraContexto")){
+                // salvaContexto(e) / restauraContexto(e): RAM[e + r] <-> registrador r do
+                // programa, r = 1..31 ($zero nao precisa). No SO, o registrador 32 + r e o
+                // r do programa (bit 5 do banco), entao sao SW/LW comuns. O numero do
+                // registrador vai na instrucao: 31 instrucoes, nao da para fazer laco.
+                instrucao inst = strcmp(q->arg1.conteudo.nome,"salvaContexto") ? LW : SW;
+                registradores base;
+                int r;
+                if(pilhaParam->topo->tipo == 0){
+                    insereInstI(ADDI,$zero,$aux,desempilhar(pilhaParam));   // endereco constante
+                    base = $aux;
+                }else{
+                    base = pegaRegistrador(desempilhar(pilhaParam));
+                }
+                for(r = 1; r < 32; r++){
+                    sprintf(temp,"%d",r);
+                    insereInstI(inst,base,(registradores)(32 + r),temp);
                 }
             }else if(!strcmp(q->arg1.conteudo.nome,"setLcd")){
                 paramLcd = (char*)malloc(strlen(pilhaParam->topo->parametro)*sizeof(char));

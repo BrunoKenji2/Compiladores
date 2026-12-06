@@ -49,7 +49,10 @@ typedef enum {
     INPUT,
     OUTPUT,
     LUI,
-    SETLCD
+    SETLCD,
+    LHD,        // rt <- hd[rs+imm]   (builtin lerHD)
+    SWI,        // iram[rs+imm] <- rt (builtin escreveInstr)
+    SECAO       // secao <- rs        (builtin definirSecao)
 }instrucao;
 
 typedef enum {

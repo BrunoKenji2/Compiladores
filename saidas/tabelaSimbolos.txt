@@ -1,4 +1,11 @@
                     Nome                   Var/func  Tipo         Escopo                       Número de linhas
 -----------------------------------------  --------  ----  --------------------  ------------------------------------------------
-main                                       funcao    void  global                1, 
-x                                          variável  int   main                  2, 3, 4, 
+k                                          variável  int   main                  13, 25, 26, 42, 
+main                                       funcao    void  global                11, 
+base                                       variável  int   main                  14, 26, 27, 33, 43, 
+tam                                        variável  int   main                  15, 27, 28, 32, 
+w                                          variável  int   main                  17, 33, 34, 36, 36, 37, 37, 38, 38, 39, 
+sempre                                     variável  int   main                  19, 22, 24, 
+op                                         variável  int   main                  18, 34, 36, 37, 38, 
+slot                                       variável  int   main                  20, 23, 26, 
+i                                          variável  int   main                  16, 31, 32, 33, 39, 40, 40, 
