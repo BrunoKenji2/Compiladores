@@ -33,7 +33,7 @@ Saídas são gravadas em caminhos **fixos e relativos ao diretório atual** — 
 | `saidas/tabelaSimbolos.txt` | tabela de símbolos |
 | `saidas/intermediario.txt` | quádruplas |
 | `saidas/assembly.txt` | assembly |
-| `saidas/binario.txt` | binário de 32 bits (carga da ROM) |
+| `saidas/binario.txt` | binário de 32 bits (carga da IRAM, via `test.txt`) |
 
 Outros alvos: `make clean` (mantém `saidas/`), `make clean-all` (**apaga `saidas/`, que é versionado
 como exemplo**), `make rebuild`.
@@ -43,7 +43,8 @@ como exemplo**), `make rebuild`.
 > Windows reescreve caminhos `/mnt/...`; chame o `wsl` pelo PowerShell ou por um script.
 
 `binarios/*.bin` guarda os binários de referência já validados. O teste de regressão é
-**`bash ../ProcessadorMips/sim/run.sh todos`** (no WSL): roda os 10 binários no processador simulado.
+**`bash ../ProcessadorMips/sim/run.sh todos`** (no WSL): roda os 10 binários no processador simulado,
+e depois 3 deles carregados pelo SO (`so.bin`).
 Ao mudar o compilador, recompile cada `entradas/<prog>.txt`, compare `saidas/binario.txt` com
 `binarios/<prog>.bin` e rode a bateria.
 
@@ -101,10 +102,11 @@ cada subexpressão) e `int *regs` como bitmap de 32 registradores. `assembler.c`
 
 | Recurso | Limite | Fonte |
 |---|---|---|
-| ROM (instruções) | **256** | `ROMSinglePort.v:5` (`ADDR_WIDTH=8`) |
-| RAM (dados) | **64 words** | `RAMDualPortDualClock.v:5` (`ADDR_WIDTH=6`) |
+| IRAM (instruções) | **1024** | `IRAM.v` (10 bits, `PC_BITS` do `CPU.v`); alvo de salto: só os 10 bits baixos chegam ao PC |
+| RAM (dados) | **64 words** por programa | a RAM física tem 2048 (`RAMDualPortDualClock.v:13`), mas o programa só vê uma seção de 64: endereço cortado em 6 bits (`CPU.v:121-138`) |
 
-`sort.bin` já ocupa 154 das 256 instruções. Na RAM, **globais crescem do endereço 63 para baixo**
+O maior binário do corpus é o `buscaArray`, com 80 das 1024 instruções da IRAM (no SO a área de usuário tem
+128, [896..1023] — ver `../ProcessadorMips/PLANO-SO.md`). Na RAM, **globais crescem do endereço 63 para baixo**
 (`63-memLocG`) e a **pilha cresce de 0 para cima** — elas colidem em silêncio.
 
 ### Registradores (`assembler.h:55-60`)
@@ -117,6 +119,17 @@ inválido). Ver B-02 em `BUGS.md`.
 
 `$aux` é scratch do assembler (materializa imediatos). `$rf` carrega o valor de retorno.
 
+⚠️ **Duas regras que o hardware assume e não verifica:**
+
+- **Nenhuma instrução gerada tem `$zero` como destino.** O hardware não protege o registrador 0
+  (H-02 do `../ProcessadorMips/BUGS.md`). Hoje isso vale pela estrutura do código: `solicitaReg()`
+  só produz nomes `$tN`, e o enum põe `$t0` em 1, então o alocador não alcança o 0; o `$zero` só
+  aparece escrito à mão no `assembler.c`, como operando lido (`SW`, `BEQ`) ou campo ignorado
+  (`JR`, `HALT`).
+- **Todo registrador gerado fica em 0..31.** O processador usa o bit 5 do endereço como bit de
+  banco (SO em 32..63, programa em 0..31 — item 4a do `../ProcessadorMips/PLANO-SO.md`). Os
+  programas não mudam nada por causa disso, nem o `so.bin`.
+
 ### Convenção de chamada
 
 - Prólogo (`fun`, só para funções ≠ `main`): `SW $sp,$ra,0` · `ADDI $sp,$sp,1` · `SW $sp,$fp,0` ·
@@ -127,11 +140,14 @@ inválido). Ver B-02 em `BUGS.md`.
 - `main` **não tem prólogo nem epílogo**, mas **termina com `HALT`** (opcode `011110`), emitido no
   `else` do `endF` em `assembler.c`. Não precisa de prólogo porque ninguém o chama: o preâmbulo
   entra nele com `JUMP`, não `JAL`, então `$ra` não vale nada e não há para onde voltar.
-  ⚠️ Isso muda quando existir o SO — ver §6.
+  Com o SO isso **não** muda: o programa volta ao SO pelo `HALT`, que o hardware transforma num
+  salto para o `$ra` do SO (item 4b de `../ProcessadorMips/PLANO-SO.md`). O prólogo do `main`
+  (antigo item 10) foi descartado.
 
 ### Tabela de opcodes: compilador × hardware
 
-Comparação de `binario.c` com `Controle.v:27-793`. O hardware decodifica `000000`–`100101`;
+Comparação de `binario.c` com `Controle.v:25-761`. O hardware decodifica `000000`–`100101` e o `100111` (`SECAO`, do SO; o
+compilador o emite só no builtin `definirSecao`);
 qualquer outro opcode cai no `default`, que deixa **todos os sinais de controle em `X`**.
 
 **Corretos e efetivamente emitidos:**
@@ -147,6 +163,8 @@ qualquer outro opcode cai no `default`, que deixa **todos os sinais de controle 
 | ADDI / SUBI | `001111` `010000` | ADDI / SUBI |
 | BEQ | `010011` | BEQ |
 | LW / SW | `011001` `011010` | LW / SW |
+| LHD / SWI | `001001` `001010` | LHD / SWI (só via builtins `lerHD` / `escreveInstr`) |
+| SECAO | `100111` | SECAO (só via builtin `definirSecao`) |
 | JUMP / JAL / JR | `011100` `011101` `001100` | J / JAL / JR |
 | INPUT / OUTPUT | `100010` `100000` | INPUT / OUTPUTREG |
 
@@ -157,7 +175,7 @@ qualquer outro opcode cai no `default`, que deixa **todos os sinais de controle 
 | **MULTI** | `000101` | **OR** | **sim** (`x * constante`) |
 | **SETLCD** | `100110` | **não decodificado** (`default`, sinais em `X`) | só se o programa usar `setLcd` — nenhum de `entradas/` usa |
 | SGT / SGTI | `""` (vazio) | instrução truncada | não — o B-01 foi resolvido sem eles |
-| SGET / ANDI / SGETI | `001010` | MFLO | não |
+| SGET / ANDI / SGETI | `001010` | **SWI** (escreve na IRAM) | não |
 | SDT / ORI / SDTI | `001100` | JR | não |
 | SLL / MODI | `001101` | JALR | não |
 | SRL / BLTZ | `001110` | LA | não |
@@ -186,10 +204,19 @@ validados end-to-end em simulação (`sim/run.sh todos`), incluindo casos de bor
 `../ProcessadorMips/CLAUDE.md` §8):
 
 `imprime21` `areaTriangulo` `contador` `volume` `factorial` `fibonacciI` `primo` `maiorArray`
-`buscaArray` `sort`
+`buscaArray` `potencia`
+
+Fora do corpus, `entradas/so.txt` → `binarios/so.bin` é o SO do **menu** (131 instruções, item 16 de
+`../ProcessadorMips/PLANO-SO.md`): em laço, lê nas chaves o número k do programa, copia o slot k do
+HD para a IRAM [896..1023] relocando `J`/`JAL`/`BEQ` em +896, chama `definirSecao(k+1)` e
+`restauraContexto` (contexto zerado: o programa começa com `$sp = 0`) e salta com `executar(896)`. O
+`HALT` do programa volta para logo depois dessa chamada; o SO imprime 999 e pede outra escolha. Slot
+vazio: imprime 7777 (k não é validado; só os slots 0..9 têm programa). Teste: `sim/run.sh so <programa> [inputs]` (um programa) ou
+`sim/run.sh menu <escolha> [inputs] <escolha> [inputs]...`. O `gera_hd.py --todos` não põe o `so.bin` no HD.
 
 Os programas antigos (`gcd`, `input`, `input2`, `inverterArray`, `fibonacci` recursivo, `soma`,
-`sub`, `div`, `potencia`, `quadrado`, `somaNumeros`, `entrada`, `so`) foram removidos. Citações a eles
+`sub`, `div`, `quadrado`, `somaNumeros`, `entrada`, `so`, e o `sort` — 154 instruções, não cabia na
+área de usuário do SO) foram removidos. O `potencia` atual é um programa novo, iterativo. Citações a eles
 em `BUGS.md` são históricas.
 
 **`>`, `>=`, `!=` funcionam** desde a correção do B-01, montados com `SLT`/`SLET`/`SET` (o hardware
@@ -204,6 +231,32 @@ mas o assembler os ignora (corpos comentados), então registradores vivos não s
 **Sem hardware:** `setLcd` existe no compilador (commit "display lcd"), mas `../ProcessadorMips` não
 tem nenhuma referência a LCD.
 
+**Builtins** — chamadas sem declaração que o `assembler.c` traduz direto em instrução, sem salvar
+registradores. A lista está em `ehBuiltin()` (`util.c`), usada pelo semântico e pelo intermediário;
+a tradução fica no tratamento de `call` em `assembler.c`.
+
+| Builtin | Vira | Retorno |
+|---|---|---|
+| `input()` | `INPUT $rf` + `OUTPUT $rf` (o eco é o B-28) | em `$rf` |
+| `output(v)` | `OUTPUT` (constante passa por `$aux`) | — |
+| `lerHD(e)` | `LHD $rf, e($zero)` ou `LHD $rf, 0(reg)` | em `$rf` |
+| `escreveInstr(e, v)` | `SWI v, e($zero)` ou `SWI v, 0(reg)` (constante `v` passa por `$aux`) | — |
+| `executar(e)` | constante: `JAL e` (alvo numérico absoluto); variável: `JR reg` | — |
+| `definirSecao(s)` | `SECAO reg` (constante passa por `$aux`): a RAM do programa passa a ser a seção `s` | — |
+| `salvaContexto(e)` | 31 × `SW u<r>, r(e)`, r = 1..31: `RAM[e + r]` ← registrador r **do programa** | — |
+| `restauraContexto(e)` | 31 × `LW u<r>, r(e)`: registrador r do programa ← `RAM[e + r]` | — |
+
+Nos dois últimos, `u<r>` é o registrador **32 + r**, que no SO é o registrador r do programa (bit 5 do
+banco, `../ProcessadorMips/CPU.v`). São os únicos pontos do compilador que geram registrador ≥ 32; o
+`assembly.txt` os imprime como `u1`..`u31` (`ListaRegStr` tem 64 nomes). Endereço constante passa por
+`$aux`. Cada um custa 31 instruções (32 com constante): o número do registrador vai dentro da
+instrução, então não dá laço.
+
+`lerHD`, `escreveInstr` e `executar` são do SO (`../ProcessadorMips/PLANO-SO.md`, item 8), e
+`definirSecao`, `salvaContexto` e `restauraContexto` também (item 15). Nenhum checa o número de
+argumentos — o semântico não faz isso para função nenhuma (B-22). Endereço constante acima de 8191
+sai errado (B-13).
+
 **Não há testes unitários.** A regressão é a bateria de simulação: `../ProcessadorMips/sim/run.sh todos`.
 
 ---
@@ -213,7 +266,7 @@ tem nenhuma referência a LCD.
 1. **`malloc(strlen(s) * sizeof(char))` seguido de `strcpy` está em ~30 lugares** e falta o `+1` do
    terminador. Ao copiar código existente você propaga o bug. Sempre `strlen(s) + 1`.
 2. **Buffers são usados sem inicializar.** `cria_label()` faz `strcat` em memória fresca de `malloc`;
-   `binario.c` idem no ramo `INPUT`. Hoje passa porque o glibc devolve página zerada. As 565 linhas
+   `binario.c` idem no ramo `INPUT`. Hoje passa porque o glibc devolve página zerada. As 460 linhas
    de `binarios/*.bin` têm exatamente 32 caracteres — o binário está certo **por sorte**, não por
    construção. Qualquer mudança no padrão de alocação pode quebrar tudo de uma vez.
 3. **`insereQuad()` libera registradores como efeito colateral** (`intermediario.c:108-123`), com
@@ -236,9 +289,13 @@ tem nenhuma referência a LCD.
 ## 7.1 Para onde o projeto está indo
 
 Há um **sistema operacional** em construção sobre este par compilador+processador. Ele afeta o
-compilador em pontos concretos: prólogo do `main` (hoje suprimido por um `if`), flags de relocação
-de código e dados, builtins novos (`lerHD`, `escreveInstr`), e a semântica do `HALT` no fim do
-`main`. Além disso, dois bugs deste `BUGS.md` viraram **pré-requisitos** — B-12 (ainda aberto) e
+compilador em pontos concretos: builtins novos (`lerHD`, `escreveInstr`, `executar`, `definirSecao`, `salvaContexto`,
+`restauraContexto` — ✅ feitos; no Marco 3, `lerEPC`, `lerCausa`), o `executar` com destino em
+registrador gravando o `$ra` (`JALR`, H-09 do processador). (O preâmbulo com `$sp` absoluto saiu do plano: o `restauraContexto` de um contexto
+zerado já começa o programa com `$sp = 0`.) O
+prólogo do `main` e as flags de relocação de dados saíram do plano em 2026-11-03: o programa volta
+pelo `HALT` (o hardware salta para o `$ra` do SO) e a RAM passa a ser seccionada por processo no
+hardware. Além disso, dois bugs deste `BUGS.md` viraram **pré-requisitos** — B-12 (ainda aberto) e
 B-01 (✅ corrigido).
 
 **Ver `../ProcessadorMips/PLANO-SO.md`** antes de mexer em `assembler.c` (prólogo/epílogo, mapa de

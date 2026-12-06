@@ -14,9 +14,11 @@ vêm de leitura do código, cruzada com os artefatos versionados.
 para o que ficou pendente. **Parcial:** B-33 (resolvido nas comparações; aberto em `-` e `/`).
 
 > **Corpus atual (10 programas):** `imprime21` `areaTriangulo` `contador` `volume` `factorial`
-> `fibonacciI` `primo` `maiorArray` `buscaArray` `sort` — 565 instruções, todos corretos em
+> `fibonacciI` `primo` `maiorArray` `buscaArray` `potencia` — 460 instruções, todos corretos em
 > `sim/run.sh todos`. Programas citados abaixo que não estão nessa lista (`gcd`, `input`,
-> `inverterArray`, `so.txt`…) foram removidos de `entradas/`; as menções a eles são históricas.
+> `inverterArray`, `sort`…) foram removidos de `entradas/`; as menções a eles são históricas. O
+> `so.txt` citado abaixo também é o antigo (com `setLcd`); o atual, fora do corpus, é o SO do
+> Marco 2 (`../ProcessadorMips/PLANO-SO.md`), testado por `sim/run.sh so <programa>`.
 
 ---
 
@@ -138,7 +140,7 @@ limites do array de 32 posições.
 }else if(ins->inst == MULTI){ strcpy(opcode,"000101"); }
 ```
 
-`000101` é **OR** em `Controle.v:129` (a multiplicação por imediato não existe no hardware). Qualquer
+`000101` é **OR** em `Controle.v:117` (a multiplicação por imediato não existe no hardware). Qualquer
 `x * constante` vira um OR bit a bit.
 
 `MULTI` é emitido por `assembler.c:453-461` sempre que um operando de `*` é literal. Não aparece nos
@@ -162,7 +164,7 @@ O literal `0` converte para ponteiro nulo; `insereInstI` faz `strlen(imediato)` 
 Todas as outras 40+ chamadas passam `"0"`.
 
 Dispara ao declarar `int v[10];` dentro de uma função. Nenhum programa de `entradas/` faz isso —
-`sort.txt` e `maiorArray.txt` declaram o vetor globalmente.
+`maiorArray.txt` e `buscaArray.txt` declaram o vetor globalmente.
 
 **Correção:** `insereInstI(SW,$sp,$zero,"0");`
 
@@ -203,7 +205,7 @@ mesmo padrão de `slt`/`set`.
 
 O registro original, para contexto:
 
-**Onde:** `assembler.c` (nenhum sítio), `assembler.h:47`, `Controle.v:636`
+**Onde:** `assembler.c` (nenhum sítio), `assembler.h:47`, `Controle.v:577`
 
 O enum tem `HALT`, o hardware decodifica `011110`, mas **nenhum caminho do assembler o insere**.
 `endF` (`assembler.c:722-733`) é guardado por `if(strcmp("main", ...))`, então `main` não recebe nem
@@ -308,14 +310,15 @@ Não há escopo de bloco: `insereEscopo` (`util.c:47`) marca toda a subárvore d
 escopo. Uma declaração dentro do corpo de um `while` gera a quádrupla `allocaMemVar` **dentro do
 laço**, que vira `ADDI $sp,$sp,1` executado a cada iteração. O `$sp` cresce sem retorno.
 
-**Repro ✔:** `entradas/sort.txt` declara `int t;` dentro do `while` de `sort()`. Com `high = 5` são 4
-iterações → `$sp` avança 4 words a mais, numa RAM de 64.
+**Repro ✔** (no `sort.txt`, removido do corpus em 2026-10-12 — nenhum programa atual declara
+variável dentro de laço): `int t;` dentro do `while` de `sort()`. Com `high = 5` eram 4
+iterações → `$sp` avançava 4 words a mais, numa RAM de 64.
 
 **Correção:** içar as declarações locais para o prólogo da função na fase intermediária.
 
 ---
 
-### B-13 — Imediatos negativos são codificados como zero
+### B-13 — Imediatos negativos são codificados como zero, e os grandes saem errados
 
 **Onde:** `binario.c:12-33`
 
@@ -328,8 +331,20 @@ não encontra a variável (`assembler.c:329`), e esse `-1` é formatado como ime
 (`assembler.c:809,813,852,856`). Uma variável não encontrada vira acesso ao endereço 0 em vez de um
 erro.
 
-**Correção:** codificar em complemento de dois no tamanho do campo, e transformar o `-1` de
-`pegaPosMemoria` em erro fatal.
+**Positivos fora da faixa também saem errados, em silêncio.** O campo de imediato tem 14 bits e o
+hardware o estende **com sinal** (`ExtensorBit14.v`), então só `0..8191` chega intacto:
+
+- `8192..16383` liga o bit 13 e vira **negativo** (`8192` → `-8192`);
+- `≥ 16384` perde os bits altos (o laço acima para quando acaba o campo).
+
+**Repro ✔** (2026-10-17, `x = input()` com 16384): `x / 4096` → 4 ✔ · `x / 8192` → **0** (esperado
+2: o divisor virou `-8192`, e a divisão é sem sinal) · `a = 16500` → **116** (16500 − 16384).
+Qualquer constante > 8191 num programa C- precisa ser montada a partir de constantes menores
+(ex.: `x / 4096 / 4096 / 4` para dividir por 2^26).
+
+**Correção:** codificar em complemento de dois no tamanho do campo, transformar o `-1` de
+`pegaPosMemoria` em erro fatal, e recusar (ou montar em duas instruções) constante fora de
+`-8192..8191`.
 
 ---
 
@@ -341,19 +356,19 @@ erro.
 ROM a partir dali. Continua inerte: o B-01 foi corrigido **sem** emitir `SGT`/`SGTI` (`>` vira
 `SLT` com operandos trocados), então nada gera essas instruções. Só explode se alguém voltar a usá-las.
 
-**Confirmado ✔:** as 565 linhas de `binarios/*.bin` têm exatamente 32 caracteres.
+**Confirmado ✔:** as 460 linhas de `binarios/*.bin` têm exatamente 32 caracteres.
 
 ---
 
 ### B-15 — Divergências de opcode entre `binario.c` e `Controle.v`
 
-**Onde:** `binario.c:59-177` vs. `Controle.v:27-793`
+**Onde:** `binario.c:59-177` vs. `Controle.v:25-761`
 
 Além de B-03 e B-16, dez mnemônicos apontam para opcodes que o hardware interpreta como outra coisa:
 
 | Compilador | Opcode | Hardware executa |
 |---|---|---|
-| `SGET` / `ANDI` / `SGETI` | `001010` | `MFLO` |
+| `SGET` / `ANDI` / `SGETI` | `001010` | **`SWI`** — escreve na memória de instruções |
 | `SDT` / `ORI` / `SDTI` | `001100` | `JR` |
 | `SLL` / `MODI` | `001101` | `JALR` |
 | `SRL` / `BLTZ` | `001110` | `LA` |
@@ -365,6 +380,8 @@ Além de B-03 e B-16, dez mnemônicos apontam para opcodes que o hardware interp
 | `SETI` | `001011` | `MOVE` |
 
 Nenhum é emitido hoje, mas a tabela é uma armadilha para quem for adicionar suporte a qualquer um.
+O pior caso é o `001010`: desde 2026-11-02 ele é o `SWI` do SO, então um `ANDI` ou `SGET` emitido
+**sobrescreveria uma instrução na IRAM** (antes caía no `MFLO` e só zerava um registrador).
 Note também as colisões internas: `ANDI`/`SGET`/`SGETI` compartilham `001010`, e `SDT`/`ORI`/`SDTI`
 compartilham `001100` — o hardware não teria como distingui-los (o campo `funct` é `"000"` fixo).
 
@@ -628,7 +645,7 @@ anterior sem flex.
 ## Nota sobre "mas funciona"
 
 B-08, B-09, B-18 e B-27 são comportamento indefinido que hoje passa despercebido porque o `malloc`
-do glibc devolve páginas zeradas em alocações novas. A verificação das 565 linhas de
+do glibc devolve páginas zeradas em alocações novas. A verificação das 460 linhas de
 `binarios/*.bin` mostra todas com exatamente 32 caracteres — ou seja, **o binário atual está correto
 por sorte, não por construção**.
 

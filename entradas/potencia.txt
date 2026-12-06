@@ -1,0 +1,21 @@
+/* Calcula base elevado a expoente por multiplicacoes sucessivas */
+
+int potencia(int base, int exp)
+{
+    int r;
+    r = 1;
+    while (exp > 0) {
+        r = r * base;
+        exp = exp - 1;
+    }
+    return r;
+}
+
+void main(void)
+{
+    int b;
+    int e;
+    b = input();
+    e = input();
+    output(potencia(b, e));
+}

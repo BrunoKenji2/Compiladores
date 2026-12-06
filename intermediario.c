@@ -395,17 +395,14 @@ char *cria_label(){
                 a2.conteudo.val = nParam;
                 destino.type = Vazio;
                 
-                char verificaOutput[20];
-    			char verificaInput[20];
-    			strcpy(verificaOutput,"output");
-    			strcpy(verificaInput,"input");
-
-                if(strcmp(verificaOutput,a1.conteudo.nome)!=0 && strcmp(verificaInput,a1.conteudo.nome)!=0)
+                // builtin nao e chamada de verdade (vira instrucao direta), entao nao
+                // ha registrador para salvar
+                if(!ehBuiltin(a1.conteudo.nome))
     				empilhaReg();   //salva as infos dos registradores antes de chamar a funcao
 
     			insereQuad(call,a1,a2,destino);
     			
-    			if(strcmp(verificaOutput,a1.conteudo.nome)!=0 && strcmp(verificaInput,a1.conteudo.nome)!=0)
+    			if(!ehBuiltin(a1.conteudo.nome))
     				desempilhaReg();    
                     // libera os registradores usados na chamada da funcao
     			

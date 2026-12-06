@@ -61,6 +61,17 @@ void insereEscopo(TreeNode* tree, char* escopo){
 
 }
 
+// Funcoes que nao sao declaradas no programa: o assembler.c traduz cada chamada
+// direto em instrucoes de maquina (ver o tratamento de `call` em assembler.c).
+// lerHD, escreveInstr e executar sao do SO (../ProcessadorMips/PLANO-SO.md, item 8);
+// definirSecao, salvaContexto e restauraContexto tambem (item 15).
+int ehBuiltin(const char * nome){
+    return strcmp(nome,"input") == 0 || strcmp(nome,"output") == 0 || strcmp(nome,"setLcd") == 0
+        || strcmp(nome,"lerHD") == 0 || strcmp(nome,"escreveInstr") == 0 || strcmp(nome,"executar") == 0
+        || strcmp(nome,"definirSecao") == 0 || strcmp(nome,"salvaContexto") == 0
+        || strcmp(nome,"restauraContexto") == 0;
+}
+
 char * copyString(char* s){
     int n;
     char* t;

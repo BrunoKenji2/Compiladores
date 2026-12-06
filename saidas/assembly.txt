@@ -3,18 +3,129 @@ addi , r29 , r29 , 0
 jump , 4 
 sw , r30 , r0 , 0 
 addi , r30 , r30 , 1 
-addi , r0 , r1 , 1 
-sw , r29 , r1 , 0 
+sw , r30 , r0 , 0 
+addi , r30 , r30 , 1 
+sw , r30 , r0 , 0 
+addi , r30 , r30 , 1 
+sw , r30 , r0 , 0 
+addi , r30 , r30 , 1 
+sw , r30 , r0 , 0 
+addi , r30 , r30 , 1 
+sw , r30 , r0 , 0 
+addi , r30 , r30 , 1 
+sw , r30 , r0 , 0 
+addi , r30 , r30 , 1 
+sw , r30 , r0 , 0 
+addi , r30 , r30 , 1 
+addi , r0 , r27 , 1 
+sw , r29 , r27 , 6 
+addi , r0 , r27 , 128 
+sw , r29 , r27 , 7 
+lw , r29 , r1 , 6 
+addi , r0 , r27 , 1 
+set , r1 , r27 , r2 
+beq , r2 , r0 , L1 
+input , r28 
+output , r28 
+sw , r29 , r28 , 0 
 lw , r29 , r1 , 0 
-output , r1 
-addi , r0 , r2 , 0 
-output , r2 
-addi , r0 , r3 , 1 
-output , r3 
-addi , r0 , r4 , 1 
-output , r4 
-addi , r0 , r5 , 1 
-output , r5 
-addi , r0 , r6 , 1 
-output , r6 
+lw , r29 , r2 , 7 
+mult , r1 , r2 , r3 
+sw , r29 , r3 , 1 
+lw , r29 , r1 , 1 
+lhd , r1 , r28 , 0 
+sw , r29 , r28 , 2 
+lw , r29 , r1 , 2 
+addi , r0 , r27 , 0 
+set , r1 , r27 , r2 
+beq , r2 , r0 , L2 
+addi , r0 , r27 , 7777 
+output , r27 
+jump , 130 
+addi , r0 , r27 , 0 
+sw , r29 , r27 , 3 
+lw , r29 , r1 , 3 
+lw , r29 , r2 , 2 
+slt , r1 , r2 , r3 
+beq , r3 , r0 , L5 
+lw , r29 , r1 , 1 
+addi , r1 , r2 , 1 
+lw , r29 , r1 , 3 
+add , r2 , r1 , r3 
+lhd , r3 , r28 , 0 
+sw , r29 , r28 , 4 
+lw , r29 , r1 , 4 
+divi , r1 , r2 , 4096 
+divi , r2 , r1 , 4096 
+divi , r1 , r2 , 4 
+sw , r29 , r2 , 5 
+lw , r29 , r1 , 5 
+addi , r0 , r27 , 28 
+set , r1 , r27 , r2 
+beq , r2 , r0 , L6 
+lw , r29 , r1 , 4 
+addi , r1 , r2 , 896 
+sw , r29 , r2 , 4 
+lw , r29 , r1 , 5 
+addi , r0 , r27 , 29 
+set , r1 , r27 , r2 
+beq , r2 , r0 , L7 
+lw , r29 , r1 , 4 
+addi , r1 , r2 , 896 
+sw , r29 , r2 , 4 
+lw , r29 , r1 , 5 
+addi , r0 , r27 , 19 
+set , r1 , r27 , r2 
+beq , r2 , r0 , L8 
+lw , r29 , r1 , 4 
+addi , r1 , r2 , 896 
+sw , r29 , r2 , 4 
+lw , r29 , r1 , 3 
+addi , r1 , r2 , 896 
+lw , r29 , r1 , 4 
+swi , r2 , r1 , 0 
+lw , r29 , r4 , 3 
+addi , r4 , r5 , 1 
+sw , r29 , r5 , 3 
+jump , 47 
+lw , r29 , r4 , 0 
+addi , r4 , r5 , 1 
+secao , r5 
+lw , r29 , r4 , 1 
+addi , r4 , r6 , 192 
+lw , r6 , u1 , 1 
+lw , r6 , u2 , 2 
+lw , r6 , u3 , 3 
+lw , r6 , u4 , 4 
+lw , r6 , u5 , 5 
+lw , r6 , u6 , 6 
+lw , r6 , u7 , 7 
+lw , r6 , u8 , 8 
+lw , r6 , u9 , 9 
+lw , r6 , u10 , 10 
+lw , r6 , u11 , 11 
+lw , r6 , u12 , 12 
+lw , r6 , u13 , 13 
+lw , r6 , u14 , 14 
+lw , r6 , u15 , 15 
+lw , r6 , u16 , 16 
+lw , r6 , u17 , 17 
+lw , r6 , u18 , 18 
+lw , r6 , u19 , 19 
+lw , r6 , u20 , 20 
+lw , r6 , u21 , 21 
+lw , r6 , u22 , 22 
+lw , r6 , u23 , 23 
+lw , r6 , u24 , 24 
+lw , r6 , u25 , 25 
+lw , r6 , u26 , 26 
+lw , r6 , u27 , 27 
+lw , r6 , u28 , 28 
+lw , r6 , u29 , 29 
+lw , r6 , u30 , 30 
+lw , r6 , u31 , 31 
+jal , 897 
+addi , r0 , r27 , 999 
+output , r27 
+jump , 24 
 halt , r0 , r0 , r0 

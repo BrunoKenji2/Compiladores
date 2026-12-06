@@ -40,7 +40,7 @@ Compiladores/
 ├── pilha.c/h           # Estrutura de dados auxiliar
 ├── util.c/h            # Funções utilitárias
 ├── Makefile            # Script de compilação
-├── entradas/           # Os 10 programas de teste (ver "Testes Inclusos")
+├── entradas/           # Os 10 programas de teste e o so.txt (ver "Testes Inclusos")
 ├── binarios/           # Binário de referência de cada programa de entradas/
 ├── saidas/            # Arquivos gerados
 │   ├── arvore.txt     # Árvore sintática
@@ -96,8 +96,8 @@ make rebuild    # Limpa e recompila
 # Compilar o fatorial (recursivo)
 ./cmenos entradas/factorial.txt
 
-# Compilar algoritmo de ordenação
-./cmenos entradas/sort.txt
+# Compilar a potência (laço com função)
+./cmenos entradas/potencia.txt
 
 # Compilar programa personalizado
 ./cmenos meu_programa.c-
@@ -125,6 +125,11 @@ A linguagem C- é um subconjunto da linguagem C com as seguintes característica
 ### Funções Especiais
 - `input()` - Leitura de entrada
 - `output(valor)` - Saída de dados
+- `lerHD(endereco)` - Lê uma palavra do HD (para o sistema operacional)
+- `escreveInstr(endereco, valor)` - Grava uma palavra na memória de instruções (para o SO)
+- `executar(endereco)` - Salta para o programa carregado (para o SO)
+- `definirSecao(s)` - Escolhe a seção da RAM do programa (para o SO)
+- `salvaContexto(endereco)` / `restauraContexto(endereco)` - Salva / restaura os registradores 1..31 do programa em `endereco + r` (para o SO)
 
 ### Exemplo de Programa C-
 
@@ -215,7 +220,8 @@ O projeto inclui programas de teste na pasta `entradas/`:
 | `primo.txt` | teste de primalidade |
 | `maiorArray.txt` | maior de 4 números lidos |
 | `buscaArray.txt` | busca num vetor fixo `{10,20,30,40,50}` |
-| `sort.txt` | ordenação por seleção de 5 números |
+| `potencia.txt` | `base` elevado a `exp` por multiplicações sucessivas |
+| `so.txt` | o SO, em laço: lê o número do programa nas chaves, carrega-o do HD na memória de instruções, executa, recebe o controle de volta (imprime 999) e pede outro (fora dos 10; `sim/run.sh so <programa>` ou `sim/run.sh menu ...`) |
 
 Os binários de referência ficam em `binarios/`. Para validar, rode no WSL
 `bash ../ProcessadorMips/sim/run.sh todos`, que executa os 10 no processador simulado.
@@ -253,7 +259,7 @@ make rebuild
 
 ## ⚠️ Limitações Conhecidas
 
-- O compilador foi testado principalmente com os algoritmos GCD e Sort
+- O compilador foi testado com os 10 programas de `entradas/`
 - Algumas funcionalidades de assembly e binário podem estar incompletas para casos mais complexos
 - A arquitetura alvo é baseada em MIPS mas com algumas adaptações
 
