@@ -10,23 +10,20 @@
 #include "parser.tab.h"
 #endif
 
-typedef int TokenType;  // tokens
+typedef int TokenType;
 
-extern FILE* source_file;   // arquivo de entrada
-extern int lineno;  // contador linhas
+extern FILE* source_file;
+extern int lineno;
 
 #define MAXCHILDREN 3
 
-// struct da arvore
-
-
-typedef enum {StmtK, ExpK} NodeKind;    // no tem 2 tipos
-typedef enum {IfK,WhileK,AssignK,ReturnK,CallK,VarK,VetK,FuncaoK} StmtKind; //tipos de declaração
-typedef enum {OpK,ConstK,IdK,TypeK,VarIdK,VetIdK} ExpKind; //tipos de operação
-typedef enum {Void, Integer,Bool}ExpType; // tipos de dados da expressão 
+typedef enum {StmtK, ExpK} NodeKind;
+typedef enum {IfK,WhileK,AssignK,ReturnK,CallK,VarK,VetK,FuncaoK} StmtKind;
+typedef enum {OpK,ConstK,IdK,TypeK,VarIdK,VetIdK} ExpKind;
+typedef enum {Void, Integer,Bool}ExpType;
 
 typedef struct treeNode{
-    struct treeNode* filho[MAXCHILDREN]; //supondo que o max e 3
+    struct treeNode* filho[MAXCHILDREN];
     struct treeNode* irmao;
     int lineno;
     char* escopo;

@@ -8,24 +8,20 @@
 /*
     NOT SR LOADI MOVE NOP HLT
 */
-// Função para converter decimal em binário e retornar uma string com tamanho específico
 char* decimalParaBinario(int numero, int size) {
-    // Aloca memória para a string binária com o tamanho especificado + 1 para o caractere nulo
     char *binario = (char *)malloc(size + 1);
     if (binario == NULL) {
         printf("Erro de alocação de memória.\n");
         return NULL;
     }
 
-    // Inicializa a string com zeros
     memset(binario, '0', size);
-    binario[size] = '\0'; // Adiciona o caractere nulo ao final da string
+    binario[size] = '\0';
 
-    // Converte o número decimal para binário
-    int i = size - 1; // Começa do final da string
+    int i = size - 1;
     while (numero > 0 && i >= 0) {
-        binario[i] = (numero % 2) ? '1' : '0'; // Adiciona o bit menos significativo
-        numero /= 2; // Divide o número por 2 para a próxima iteração
+        binario[i] = (numero % 2) ? '1' : '0';
+        numero /= 2;
         i--;
     }
 
@@ -105,13 +101,17 @@ char *  converteInst(NoInstrucao * ins){
             case JR:
                 strcpy(opcode,"001100");
                 break;
+            case JALR:
+                // ../ProcessadorMips/Controle.v: salta para o rs e grava pc+1 no $ra (H-09)
+                strcpy(opcode,"001101");
+                break;
             case HALT:
                 // Controle.v:577. Os campos de registrador sao ignorados pelo
                 // hardware (o bloco zera writeRegs, memWrite, jump e branch).
                 strcpy(opcode,"011110");
                 break;
         }
-        if(ins->inst == JR){
+        if(ins->inst == JR || ins->inst == JALR){
             strcpy(rs,decimalParaBinario(ins->reg1,6));
             strcpy(rt,"000000");
             strcpy(rd,"000000");
@@ -181,6 +181,10 @@ char *  converteInst(NoInstrucao * ins){
             strcpy(opcode,"001001"); // Controle.v: rt <- hd[rs+imm]
         }else if(ins->inst == SWI){
             strcpy(opcode,"001010"); // Controle.v: iram[rs+imm] <- rt (o mesmo opcode de SGET/ANDI/SGETI, B-15)
+        }else if(ins->inst == LCD){
+            strcpy(opcode,"100110"); // ../ProcessadorMips/Controle.v: LCD.v mostra a frase imm com o numero rs
+        }else if(ins->inst == MFC0){
+            strcpy(opcode,"101001"); // ../ProcessadorMips/Controle.v: rt <- EPC (imm 0) ou CAUSA (imm 1)
         }else if(ins->inst == LUI){
             strcpy(opcode,"010101");
         }
@@ -224,17 +228,15 @@ char *  converteInst(NoInstrucao * ins){
             strcpy(binario,opcode);
             strcat(binario,rs);
             strcat(binario,"00000000000000000000");
+        }else if(ins->inst == QUANTUM){
+            // ../ProcessadorMips/CPU.v: quantum <- rs[15:0], so no SO (builtin definirQuantum)
+            strcpy(opcode,"101000");
+            strcpy(rs,decimalParaBinario(ins->reg1,6));
+            strcpy(binario,opcode);
+            strcat(binario,rs);
+            strcat(binario,"00000000000000000000");
         }
 
-    }else if(ins->tipo == 4){
-        // inst LCD
-        if(ins->inst == SETLCD){
-            printf("SETLCD instruction detected\n");
-            strcpy(opcode,"100110");
-            strcpy(imediato,decimalParaBinario(atoi(ins->imediato),26));
-            strcpy(binario,opcode);
-            strcat(binario,imediato);
-        }
     }
     
     return binario;

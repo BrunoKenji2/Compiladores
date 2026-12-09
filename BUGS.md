@@ -8,9 +8,10 @@ As reproduções marcadas com ✔ foram confirmadas **executando**: o toolchain 
 make) e o Icarus Verilog vivem no **WSL Ubuntu**, não no Windows — compile e simule de lá. As demais
 vêm de leitura do código, cruzada com os artefatos versionados.
 
-**Resumo:** 7 críticos · 11 altos · 15 médios. **2 corrigidos** (B-01, B-06) · **1 parcial** (B-33).
+**Resumo:** 7 críticos · 11 altos · 15 médios. **3 corrigidos** (B-01, B-06, B-16) · **1 parcial** (B-33).
 
-**Corrigidos até agora:** B-01 (`>`, `>=`, `!=`) · B-06 (`HALT` no fim do `main`) — ver cada item
+**Corrigidos até agora:** B-01 (`>`, `>=`, `!=`) · B-06 (`HALT` no fim do `main`) · B-16 (`setLcd`
+virou `mostrarLcd`, com hardware) — ver cada item
 para o que ficou pendente. **Parcial:** B-33 (resolvido nas comparações; aberto em `-` e `/`).
 
 > **Corpus atual (10 programas):** `imprime21` `areaTriangulo` `contador` `volume` `factorial`
@@ -18,7 +19,7 @@ para o que ficou pendente. **Parcial:** B-33 (resolvido nas comparações; abert
 > `sim/run.sh todos`. Programas citados abaixo que não estão nessa lista (`gcd`, `input`,
 > `inverterArray`, `sort`…) foram removidos de `entradas/`; as menções a eles são históricas. O
 > `so.txt` citado abaixo também é o antigo (com `setLcd`); o atual, fora do corpus, é o SO do
-> Marco 2 (`../ProcessadorMips/PLANO-SO.md`), testado por `sim/run.sh so <programa>`.
+> Marco 3 (`../ProcessadorMips/PLANO-SO.md`), testado por `sim/run.sh so <programa>` e `menu`.
 
 ---
 
@@ -34,7 +35,7 @@ para o que ficou pendente. **Parcial:** B-33 (resolvido nas comparações; abert
 > Comparação entre duas constantes (`3 < 5`) é resolvida na compilação (`dobraConst()`): sai
 > um `ADDI` com 0 ou 1. Antes não gerava nada, como os outros casos deste bug.
 
-**Onde:** `assembler.c:585-601` (sgt), `assembler.c:617-632` (sdt), `assembler.c:685-700` (sget)
+**Onde:** `assembler.c:569-585` (sgt), `assembler.c:601-614` (sdt), `assembler.c:665-680` (sget)
 
 `verificaOp()` (`intermediario.c:45-81`) mapeia `MAI`→`sgt`, `MAIGL`→`sget`, `DIF`→`sdt`, e
 `geraCodigoExp` emite as quádruplas normalmente. Mas os três blocos correspondentes no assembler
@@ -107,7 +108,7 @@ instrução tipo R com a ordem original — o padrão que `slt` já usa nos ramo
 
 ### B-02 — `solicitaReg()` aloca registradores que aliasam `$aux`, `$fp`, `$sp` e `$ra`
 
-**Onde:** `intermediario.c:138-153` vs. `assembler.h:55-60` / `assembler.c:134-202`
+**Onde:** `intermediario.c:138-153` vs. `assembler.h:61-66` / `assembler.c:131-199`
 
 `regs[]` tem 32 slots e `solicitaReg()` produz nomes de `$t0` até `$t31`. Mas `pegaRegistrador()`
 mapeia:
@@ -123,18 +124,18 @@ mapeia:
 
 Ou seja: só `$t0..$t25` são seguros. A partir do 27º temporário vivo, o compilador emite instruções
 que sobrescrevem o frame pointer, o stack pointer e o endereço de retorno — sem nenhum aviso. E o
-`99` é usado depois como índice em `ListaRegStr[99]` (`assembler.c:937-941`), leitura fora dos
+`99` é usado depois como índice em `ListaRegStr[99]` (`assembler.c:878-882`), leitura fora dos
 limites do array de 32 posições.
 
 **Correção:** limitar o laço de `solicitaReg()` a 26 (`i < 26`) e trocar o `printf` de
 "Registradores insuficientes" por erro fatal — hoje ele retorna `NULL`, que é desreferenciado em
-`intermediario.c:436` sem checagem em vários pontos.
+`intermediario.c:435` sem checagem em vários pontos.
 
 ---
 
 ### B-03 — `MULTI` é codificado como o opcode de `OR`
 
-**Onde:** `binario.c:139-140`
+**Onde:** `binario.c:135-136`
 
 ```c
 }else if(ins->inst == MULTI){ strcpy(opcode,"000101"); }
@@ -143,24 +144,24 @@ limites do array de 32 posições.
 `000101` é **OR** em `Controle.v:117` (a multiplicação por imediato não existe no hardware). Qualquer
 `x * constante` vira um OR bit a bit.
 
-`MULTI` é emitido por `assembler.c:453-461` sempre que um operando de `*` é literal. Não aparece nos
+`MULTI` é emitido por `assembler.c:443-449` sempre que um operando de `*` é literal. Não aparece nos
 `.bin` versionados ✔ (nenhum dos programas validados multiplica por constante), o que explica por que
 nunca foi notado.
 
 **Correção:** materializar o imediato em `$aux` com `ADDI` e usar `MULT` tipo-R — mesmo padrão já
-aplicado a `slt` (`assembler.c:572-580`) e `set` (`assembler.c:641-651`).
+aplicado a `slt` (`assembler.c:556-564`) e `set` (`assembler.c:623-632`).
 
 ---
 
 ### B-04 — Vetor local com tamanho > 0 causa segfault no compilador
 
-**Onde:** `assembler.c:789`
+**Onde:** `assembler.c:734`
 
 ```c
 insereInstI(SW,$sp,$zero,0);   // 4º parâmetro é char*, não int
 ```
 
-O literal `0` converte para ponteiro nulo; `insereInstI` faz `strlen(imediato)` em `assembler.c:88`.
+O literal `0` converte para ponteiro nulo; `insereInstI` faz `strlen(imediato)` em `assembler.c:86`.
 Todas as outras 40+ chamadas passam `"0"`.
 
 Dispara ao declarar `int v[10];` dentro de uma função. Nenhum programa de `entradas/` faz isso —
@@ -172,7 +173,7 @@ Dispara ao declarar `int v[10];` dentro de uma função. Nenhum programa de `ent
 
 ### B-05 — Condição constante em `if`/`while` causa segfault
 
-**Onde:** `assembler.c:469`
+**Onde:** `assembler.c:456`
 
 ```c
 if(q->op == iff){
@@ -181,7 +182,7 @@ if(q->op == iff){
 ```
 
 Não há teste de `q->arg1.type`. Para `if (1)` ou `while (1)`, `geraCodigoExp` case `ConstK` deixa
-`aux.type = Const` (`intermediario.c:442-445`), e o `int` da union é lido como `char*` e passado a
+`aux.type = Const` (`intermediario.c:441-443`), e o `int` da union é lido como `char*` e passado a
 `strcmp`.
 
 **Correção:** se `arg1.type == Const`, emitir `ADDI $zero,$aux,<val>` antes do `BEQ` sobre `$aux` —
@@ -205,10 +206,10 @@ mesmo padrão de `slt`/`set`.
 
 O registro original, para contexto:
 
-**Onde:** `assembler.c` (nenhum sítio), `assembler.h:47`, `Controle.v:577`
+**Onde:** `assembler.c` (nenhum sítio), `assembler.h:47`, `Controle.v:578`
 
 O enum tem `HALT`, o hardware decodifica `011110`, mas **nenhum caminho do assembler o insere**.
-`endF` (`assembler.c:722-733`) é guardado por `if(strcmp("main", ...))`, então `main` não recebe nem
+`endF` (`assembler.c:736-749`) é guardado por `if(strcmp("main", ...))`, então `main` não recebe nem
 epílogo nem parada. Terminado o `main`, o PC continua avançando por posições não inicializadas da
 ROM.
 
@@ -240,9 +241,9 @@ Além disso a função faz `malloc(strlen(r))` + `strcpy` (B-18) e nunca libera 
 
 ### B-08 — `criaEscopo()` deixa `variaveis` não inicializado
 
-**Onde:** `assembler.c:237-243`
+**Onde:** `assembler.c:234-240`
 
-Inicializa `nome` e `prox`, mas não `variaveis` — que é lido logo depois em `assembler.c:283`
+Inicializa `nome` e `prox`, mas não `variaveis` — que é lido logo depois em `assembler.c:279`
 (`variavel * aux = escopo->variaveis;`) e comparado a `NULL`. `malloc` não zera.
 
 Funciona hoje porque o glibc devolve páginas zeradas em alocações novas; qualquer reuso de arena
@@ -254,7 +255,7 @@ transforma isso em corrupção do mapa de memória.
 
 ### B-09 — `cria_label()`: `strcat` em buffer não inicializado + tamanho errado
 
-**Onde:** `intermediario.c:156-166`
+**Onde:** `intermediario.c:155-165`
 
 ```c
 char* lab = malloc((quantLabel%10 + 2)*sizeof(char));
@@ -287,11 +288,11 @@ Condições invertidas: quando `i` chega a 32, `regs[32]` é lido **antes** do t
 
 ### B-11 — Registradores não são salvos nas chamadas de função
 
-**Onde:** `assembler.c:868-890`
+**Onde:** `assembler.c:883-888`
 
 `empilhaReg()`/`desempilhaReg()` (`intermediario.c:18-42`) geram corretamente quads `empilha` e
-`desempilha` ao redor de cada `call`, mas **os dois manipuladores no assembler têm o corpo inteiro
-comentado**. As quádruplas são consumidas e descartadas.
+`desempilha` ao redor de cada `call`, mas **os dois manipuladores no assembler têm o corpo vazio**
+(o código antigo, comentado, foi apagado em 2026-12-08). As quádruplas são consumidas e descartadas.
 
 Consequência: qualquer temporário vivo durante uma chamada é destruído pelo callee. É exatamente o
 "Recursividade falta implementar salvar o contexto" do `NOTES.txt`. `factorial` (e antes o `gcd`)
@@ -304,9 +305,9 @@ lembrando que o intermediário já emite na ordem LIFO correta (0→31 empilhand
 
 ### B-12 — Declaração local dentro de laço realoca a cada iteração
 
-**Onde:** `intermediario.c:287-298` + `assembler.c:740-769`
+**Onde:** `intermediario.c:286-297` + `assembler.c:756-784`
 
-Não há escopo de bloco: `insereEscopo` (`util.c:47`) marca toda a subárvore da função com o mesmo
+Não há escopo de bloco: `insereEscopo` (`util.c:46`) marca toda a subárvore da função com o mesmo
 escopo. Uma declaração dentro do corpo de um `while` gera a quádrupla `allocaMemVar` **dentro do
 laço**, que vira `ADDI $sp,$sp,1` executado a cada iteração. O `$sp` cresce sem retorno.
 
@@ -320,15 +321,15 @@ iterações → `$sp` avançava 4 words a mais, numa RAM de 64.
 
 ### B-13 — Imediatos negativos são codificados como zero, e os grandes saem errados
 
-**Onde:** `binario.c:12-33`
+**Onde:** `binario.c:11-29`
 
 ```c
 while (numero > 0 && i >= 0) { ... }
 ```
 
 Negativos saem como todos os bits zero. O caso concreto: `pegaPosMemoria()` retorna **`-1`** quando
-não encontra a variável (`assembler.c:329`), e esse `-1` é formatado como imediato de `LW`/`SW`
-(`assembler.c:809,813,852,856`). Uma variável não encontrada vira acesso ao endereço 0 em vez de um
+não encontra a variável (`assembler.c:325`), e esse `-1` é formatado como imediato de `LW`/`SW`
+(`assembler.c:751,755,793,797`). Uma variável não encontrada vira acesso ao endereço 0 em vez de um
 erro.
 
 **Positivos fora da faixa também saem errados, em silêncio.** O campo de imediato tem 14 bits e o
@@ -350,7 +351,7 @@ Qualquer constante > 8191 num programa C- precisa ser montada a partir de consta
 
 ### B-14 — `SGT` e `SGTI` recebem opcode vazio
 
-**Onde:** `binario.c:81-83` e `binario.c:149-150`
+**Onde:** `binario.c:77-79` e `binario.c:145-146`
 
 `strcpy(opcode, "")` produz uma linha binária com menos de 32 bits, que desalinha toda a carga da
 ROM a partir dali. Continua inerte: o B-01 foi corrigido **sem** emitir `SGT`/`SGTI` (`>` vira
@@ -362,7 +363,7 @@ ROM a partir dali. Continua inerte: o B-01 foi corrigido **sem** emitir `SGT`/`S
 
 ### B-15 — Divergências de opcode entre `binario.c` e `Controle.v`
 
-**Onde:** `binario.c:59-177` vs. `Controle.v:25-761`
+**Onde:** `binario.c:55-173` vs. `Controle.v:25-817`
 
 Além de B-03 e B-16, dez mnemônicos apontam para opcodes que o hardware interpreta como outra coisa:
 
@@ -390,9 +391,15 @@ erro em vez de emitir opcode desconhecido.
 
 ---
 
-### B-16 — `setLcd` não existe no hardware
+### B-16 — `setLcd` não existe no hardware — ✅ **CORRIGIDO**
 
-**Onde:** `binario.c:213-221`, `assembler.c:490-493`, `intermediario.c` / `semantic.c:59`
+> **Corrigido em 2026-12-08**, para o Marco 3 (o SO mostra o menu e o programa que está rodando):
+> o `setLcd` saiu do compilador e virou o builtin `mostrarLcd(frase, numero)`, que emite
+> `LCD rs, imm` (`100110`, tipo I: frase no imediato, número no `rs`). O hardware ganhou o caso
+> `100110` no `Controle.v` e o módulo `LCD.v` (frases gravadas, protocolo do HD44780 a 50 MHz),
+> testado por `sim/run.sh lcd`. O texto abaixo descreve o estado anterior.
+
+**Onde:** `binario.c:209-217`, `assembler.c:474-477`, `intermediario.c` / `semantic.c:58`
 
 O compilador emite `SETLCD` com opcode `100110`. `Controle.v` decodifica no máximo `100101`, então a
 instrução cai no `default` — que deixa `controleULA`, `controleImediato`, `controleWriteRegs`,
@@ -440,21 +447,21 @@ for unsigned na plataforma; e comentário não fechado gera laço infinito porqu
 
 ### B-18 — `malloc(strlen(s))` sem `+1`, seguido de `strcpy` — ~30 ocorrências
 
-**Onde:** `intermediario.c` (~20 sítios), `assembler.c:37,45,78,88,207,239,258,491,499`, `pilha.c:14`
+**Onde:** `intermediario.c` (~20 sítios), `assembler.c:37,45,76,86,204,236,255,475,483`, `pilha.c:14`
 
-Estouro de 1 byte no heap em cada uma. `insereInstLcd` (`assembler.c:125`) é a **única** ocorrência
+Estouro de 1 byte no heap em cada uma. `insereInstLcd` (`assembler.c:123`) é a **única** ocorrência
 correta do arquivo — use-a como referência.
 
 Igualmente perigoso é o efeito de contágio: quem copiar qualquer bloco existente propaga o bug.
 
 **Correção:** varredura mecânica trocando por `strlen(s) + 1`, ou substituir tudo por `copyString()`
-(`util.c:64`), que já faz o certo.
+(`util.c:63`), que já faz o certo.
 
 ---
 
 ### B-19 — Segfault em programa composto só de declarações globais
 
-**Onde:** `assembler.c:338-386`
+**Onde:** `assembler.c:334-382`
 
 O laço `while(flagAlocGlobal == 1)` desreferencia `q->op` sem checar `q != NULL`. Se as quádruplas
 acabarem durante a alocação de globais (programa sem função alguma), `q` chega a `NULL`.
@@ -465,7 +472,7 @@ acabarem durante a alocação de globais (programa sem função alguma), `q` che
 
 ### B-20 — `pegaPosMemoria()` não checa escopo inexistente
 
-**Onde:** `assembler.c:319-330`
+**Onde:** `assembler.c:315-326`
 
 ```c
 escopos * escopo = procuraEscopo(nomeEscopo);
@@ -479,11 +486,11 @@ Hoje protegido por acidente: `fun` sempre registra `$ra`/`$fp` no escopo da fun�
 
 ### B-21 — Erros semânticos não abortam a compilação
 
-**Onde:** `main.c:17`, `semantic.c` (todos os sítios), `parser.y:381-392`
+**Onde:** `main.c:15`, `semantic.c` (todos os sítios), `parser.y:378-389`
 
-`unsigned char error` é declarado em `main.c:17` e **nunca lido nem escrito**. `insertNode()` só faz
+`unsigned char error` é declarado em `main.c:15` e **nunca lido nem escrito**. `insertNode()` só faz
 `printf` em cada erro. `main()` retorna `0` incondicionalmente. `yyerror` chama `exit(0)` — código de
-sucesso — em erro léxico (`parser.y:385`).
+sucesso — em erro léxico (`parser.y:382`).
 
 Resultado: um programa com variável não declarada gera assembly e binário, e nenhum script ou CI
 consegue detectar a falha pelo exit code.
@@ -501,17 +508,17 @@ Não são checados: aridade da chamada vs. parâmetros declarados; tipo de retor
 `return` com valor em função `void` (e vice-versa); tipo do índice de vetor; uso de função `void` em
 expressão; vetor usado como escalar e escalar indexado; divisão por zero literal.
 
-`verifica_main()` (`semantic.c:121-125`) só testa a existência de `main`, não a assinatura
+`verifica_main()` (`semantic.c:120-124`) só testa a existência de `main`, não a assinatura
 (`void main(void)`) nem a exigência do C- de ser a última declaração.
 
 ---
 
 ### B-23 — Tabela de símbolos: busca ignora o escopo
 
-**Onde:** `symtab.c:44-113`
+**Onde:** `symtab.c:41-109`
 
 A chave hash é `nome + escopo`, mas a varredura do bucket compara **só `nome`**
-(`symtab.c:53,88,105`). Em colisão de bucket entre nomes iguais de escopos diferentes, `lookup()`
+(`symtab.c:50,84,101`). Em colisão de bucket entre nomes iguais de escopos diferentes, `lookup()`
 retorna falso positivo — uma variável de outra função é dada como declarada.
 
 Dois problemas adicionais na mesma função: `cel->nome = nome` guarda o ponteiro **sem copiar**
@@ -526,7 +533,7 @@ se a árvore for liberada; e `char nomeConcat[100]` recebe `strcpy`+`strcat` sem
 
 ### B-24 — Ordem de resolução de escopo inconsistente entre variável e vetor
 
-**Onde:** `semantic.c:89-110`
+**Onde:** `semantic.c:88-109`
 
 `VarIdK` consulta `"global"` **antes** do escopo local; `VetIdK` faz o inverso. Combinado com
 `insertNode` rejeitando local que sombreia global (`semantic.c:20,37`), o comportamento com nomes
@@ -538,7 +545,7 @@ repetidos é imprevisível.
 
 ### B-25 — Leitura do membro errado da union e `case` sem `break`
 
-**Onde:** `semantic.c:64-80`
+**Onde:** `semantic.c:63-79`
 
 ```c
 if(t->filho[1]->kind.stmt == CallK && t->filho[1]->nodeKind == 0)
@@ -552,19 +559,19 @@ mas quebra ao inserir qualquer `case` no meio.
 
 ### B-26 — Arquivos nunca são fechados e `fopen` não é checado
 
-**Onde:** `binario.c:229`, `assembler.c:922`, `intermediario.c:540`, `util.c:267`
+**Onde:** `binario.c:225`, `assembler.c:863`, `intermediario.c:530`, `util.c:266`
 
 Nenhum `fclose()` no projeto inteiro. `fopen` sem checagem de `NULL` em `geraBinario`,
 `imprimeInstrucoes` e `imprimeIntemediario` — rodar de outro diretório grava em ponteiro nulo.
 `imprimeIntemediario` retorna cedo quando não há quads, deixando o arquivo criado e vazado.
 
-`converteInst()` (`binario.c:35-43`) vaza 8 blocos por instrução, mais os de `decimalParaBinario`.
+`converteInst()` (`binario.c:31-39`) vaza 8 blocos por instrução, mais os de `decimalParaBinario`.
 
 ---
 
 ### B-27 — `strcat` em buffer não inicializado no ramo `INPUT`
 
-**Onde:** `binario.c:190-200`
+**Onde:** `binario.c:186-196`
 
 ```c
 strcpy(opcode,"100010");
@@ -583,7 +590,7 @@ confirmar contra o datapath qual é a correta.
 
 ### B-28 — Todo `input()` ecoa o valor lido
 
-**Onde:** `assembler.c:479-481`
+**Onde:** `assembler.c:500-501`
 
 ```c
 insereInstIO(INPUT,$rf);
@@ -635,7 +642,7 @@ opcionalmente regras por alvo em vez de `*.c`.
 **Onde:** `noFlex.y` (724 linhas)
 
 Front-end alternativo com lexer manual em trie, não referenciado pelo `Makefile` nem por nenhum
-`#include`. `main.c:33-44,70-75` tem o código de suporte comentado.
+`#include`. O código de suporte que ficava comentado em `main.c` foi apagado em 2026-12-08.
 
 **Correção:** remover, ou mover para `docs/historico/` com um README explicando que é uma versão
 anterior sem flex.

@@ -26,10 +26,8 @@ void main(void)
     arr[3] = 40;
     arr[4] = 50;
 
-    /* Le o elemento a ser buscado */
     elemento = input();
 
-    /* Busca o elemento */
     posicao = busca(elemento, 5);
     output(posicao);
 }

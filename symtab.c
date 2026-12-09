@@ -8,8 +8,6 @@
 #define SIZE 211
 #define SHIFT 4
 
-// ------------------ tabela hash -------------------
-
 typedef struct LineListRec
 {
     int lineno;
@@ -26,9 +24,8 @@ typedef struct hashCell
     struct hashCell * prox;
 } * hashList;
 
-static hashList hashTable[SIZE];    // tabela hash
+static hashList hashTable[SIZE];
 
-// pega a chave que é o indice da tabela
 static int hash (char * key)
 {
     int temp = 0;
@@ -53,7 +50,6 @@ void insertTab(char* nome,char * escopo, int tipoDados, int isVar, int lineno){
     while((cel != NULL) && (strcmp(nome, cel->nome) != 0)){ // caso ja tenha um elemento com o mesmo nome
         cel = cel->prox;
     }
-    // se não tem o elemento na tabela
     if( cel == NULL){
         cel = (hashList) malloc(sizeof(struct hashCell));
         cel->nome = nome;
@@ -89,9 +85,9 @@ int lookup(char* nome, char* escopo){
         cel = cel->prox;
     }
     if(cel == NULL){
-        return 0;  // não achou
+        return 0;
     }else{
-        return 1;   // achou
+        return 1;
     }
 }
 
@@ -106,9 +102,9 @@ int pegaTipoFunc(char* nome, char * escopo){
         cel = cel->prox;
     }
     if(cel == NULL){
-        return -1;  // não achou
+        return -1;
     }else{
-        return cel->tipoDados;   // achou
+        return cel->tipoDados;
     }
 }
 
