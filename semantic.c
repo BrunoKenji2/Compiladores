@@ -15,9 +15,9 @@ static void insertNode(TreeNode * t)
     case StmtK:
         switch (t->kind.stmt)
         {
-        case VarK://se o nó for declaração de variavel
+        case VarK:
 
-            if(!lookup(t->attr.nome,t->escopo) && !lookup(t->attr.nome,"global") )//não foi encontrada na tabela de simbolos
+            if(!lookup(t->attr.nome,t->escopo) && !lookup(t->attr.nome,"global") )
             {
                 if(t->type == Void)
                 {
@@ -26,14 +26,14 @@ static void insertNode(TreeNode * t)
                 }
                 insertTab(t->attr.nome, t->escopo, t->type, 1, t->lineno);
             }
-            else //já está na tabela de simbolos e é uma redeclaração
+            else
             {
                 printf("ERRO SEMÂNTICO: Redeclaração da variavel '%s' linha: %d\n",t->attr.nome,t->lineno);
             }
 
             break;
 
-        case VetK://se o no for declaração de vetor
+        case VetK:
             if(!lookup(t->attr.nome,t->escopo) && !lookup(t->attr.nome,"global"))
             {
                 if(t->type == Void)
@@ -55,8 +55,7 @@ static void insertNode(TreeNode * t)
                 printf("ERRO SEMÂNTICO: Redeclaração da função '%s' linha: %d\n",t->attr.nome,t->lineno);
             break;
         case CallK: //erro 5]
-            // busca nome da função na tabela de simbolos
-            if (!lookup(t->attr.nome,"global") && !ehBuiltin(t->attr.nome))//chamada de funcao não encontrada
+            if (!lookup(t->attr.nome,"global") && !ehBuiltin(t->attr.nome))
                 printf("ERRO SEMÂNTICO: Chamada da função '%s' não declarada linha: %d\n",t->attr.nome,t->lineno);
             else if (!ehBuiltin(t->attr.nome))
                 insertTab(t->attr.nome, "global", 0, 0, t->lineno);
@@ -90,7 +89,7 @@ static void insertNode(TreeNode * t)
             if(lookup(t->attr.nome,"global"))
             {
                 insertTab(t->attr.nome,"global",0,0,t->lineno);
-                t->escopo = copyString("global");//se encontrou o VarIdK  no escopo global altera seu escopo para global
+                t->escopo = copyString("global");
             }
             else if (lookup(t->attr.nome,t->escopo)) // erro 1
                 insertTab(t->attr.nome,t->escopo,0,0,t->lineno);
@@ -103,7 +102,7 @@ static void insertNode(TreeNode * t)
             else if (lookup(t->attr.nome,"global")) // erro 1
             {
                 insertTab(t->attr.nome,"global",0,0,t->lineno);
-                t->escopo = copyString("global");//se encontrou o VetIdK  no escopo global altera seu escopo para global
+                t->escopo = copyString("global");
             }
             else
                 printf("ERRO SEMÂNTICO: Vetor '%s' não declarado na linha: %d\n", t->attr.nome,t->lineno);

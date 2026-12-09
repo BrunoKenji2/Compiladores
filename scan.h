@@ -8,4 +8,4 @@
 extern char tokenString[MAXTOKENLEN + 1];
 TokenType getToken(void);
 
-#endif // SCAN_H
+#endif

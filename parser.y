@@ -13,7 +13,7 @@ void yyerror(char* msg);
 TreeNode* parse(void);
 
 #define YYSTYPE TreeNode*
-static TreeNode* raiz;  // raiza da árvore sintatica
+static TreeNode* raiz;
 
 
 
@@ -49,7 +49,7 @@ declaracao_lista : declaracao_lista declaracao
 declaracao : var_declaracao{
     $$ = $1;
 }
-    |   fun_declaracao{ // so passa a o no pra cima
+    |   fun_declaracao{
         $$ = $1;
     };
 
@@ -65,7 +65,7 @@ var_declaracao :tipo_especificador id PV{   // como tem nos folha, aloca-se nos
         $$ = $1;
         $$->filho[0] = newStmtNode(VetK);
         $$->filho[0]->type = $$->type;
-        $$->filho[0]->attr.nome = copyString($2->attr.nome); //mesma coisa so que com vetores
+        $$->filho[0]->attr.nome = copyString($2->attr.nome);
         $$->filho[0]->lineno = $2->lineno;
         $$->filho[0]->escopo = copyString("global");
         $$->filho[0]->filho[0] = $4;    // o filho do vetor é o numero de elementos
@@ -73,7 +73,7 @@ var_declaracao :tipo_especificador id PV{   // como tem nos folha, aloca-se nos
 
 vet_num: NUM{
     $$ = newExpNode(ConstK);
-    $$->attr.val = atoi(tokenString);   //cria o no folha para nums
+    $$->attr.val = atoi(tokenString);
     $$->type = Integer; 
 };
 
@@ -103,20 +103,17 @@ tipo_especificador: INT {
 params: param_lista{
     $$ = $1;
 }
-    |   VOID {$$ = NULL;}; /*{
-        $$ = newExpNode(ConstK); // o parametro é void, então cria-se um no do tipo void
-        $$->type = Void;    //pode dar erro
-    };*/
+    |   VOID {$$ = NULL;};
 
 param_lista: param_lista VIRG param {
 
                 
                 YYSTYPE t = $1;
-                if(t != NULL){      // verifica se a lista de parametros não é vazia
+                if(t != NULL){
                     while(t->irmao != NULL){
                         t = t->irmao;   //vai adicionando os parametros ao final da lista de irmaos
                     }
-                    t->irmao = $3;  //adiciona o parametro
+                    t->irmao = $3;
                     $$ = $1;
                 }   //pode dar erro
 }
@@ -133,7 +130,7 @@ param : tipo_especificador id{
 }
     |  tipo_especificador id ACOL FCOL{
         $$ = $1;
-        $$->filho[0] = newStmtNode(VetK);   //mesma coisa so que para listas
+        $$->filho[0] = newStmtNode(VetK);
         $$->filho[0]->type = $$->type;
         $$->filho[0]->attr.nome = copyString($2->attr.nome);
         $$->filho[0]->lineno = $2->lineno;

@@ -49,10 +49,13 @@ typedef enum {
     INPUT,
     OUTPUT,
     LUI,
-    SETLCD,
+    LCD,        // LCD: frase imm, numero rs (builtin mostrarLcd)
     LHD,        // rt <- hd[rs+imm]   (builtin lerHD)
     SWI,        // iram[rs+imm] <- rt (builtin escreveInstr)
-    SECAO       // secao <- rs        (builtin definirSecao)
+    SECAO,      // secao <- rs        (builtin definirSecao)
+    JALR,       // $ra <- pc+1; pc <- rs (builtin executar(variavel))
+    MFC0,       // rt <- EPC (imm 0) ou CAUSA (imm 1) (builtins lerEPC, lerCausa)
+    QUANTUM     // quantum <- rs      (builtin definirQuantum)
 }instrucao;
 
 typedef enum {
@@ -79,15 +82,6 @@ typedef struct NoLabel{
     struct NoLabel * prox; 
 }noLabel;
 
-/*
-typedef struct instrucao{
-    char* nome;
-    char* op1;
-    char* op2;
-    char* op3;
-} Instrucao;
-*/
-
 typedef struct variavel{
     char* nome;
     int posMemoria; //posicao da varival na memoria bruta
@@ -102,8 +96,8 @@ typedef struct escopos{
     int mem; // quantidade de mem alocada naquele escopo
 }escopos;
 
-NoInstrucao * geraAssembly(Quad * q);    //  faz o assembly a partir das quadruplas
-void insereInstJ(instrucao inst, char * label); // insere instruções de jump
+NoInstrucao * geraAssembly(Quad * q);
+void insereInstJ(instrucao inst, char * label);
 void insereInstR(instrucao inst, registradores reg1, registradores reg2, registradores reg3);
 void insereInstI(instrucao isnt, registradores reg1, registradores reg2, char* imediato);
 void insereInstIO(instrucao inst, registradores reg);

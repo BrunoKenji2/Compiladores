@@ -40,7 +40,7 @@ Compiladores/
 ├── pilha.c/h           # Estrutura de dados auxiliar
 ├── util.c/h            # Funções utilitárias
 ├── Makefile            # Script de compilação
-├── entradas/           # Os 10 programas de teste e o so.txt (ver "Testes Inclusos")
+├── entradas/           # Os 10 programas de teste e o so.c (ver "Testes Inclusos")
 ├── binarios/           # Binário de referência de cada programa de entradas/
 ├── saidas/            # Arquivos gerados
 │   ├── arvore.txt     # Árvore sintática
@@ -221,7 +221,7 @@ O projeto inclui programas de teste na pasta `entradas/`:
 | `maiorArray.txt` | maior de 4 números lidos |
 | `buscaArray.txt` | busca num vetor fixo `{10,20,30,40,50}` |
 | `potencia.txt` | `base` elevado a `exp` por multiplicações sucessivas |
-| `so.txt` | o SO, em laço: lê o número do programa nas chaves, carrega-o do HD na memória de instruções, executa, recebe o controle de volta (imprime 999) e pede outro (fora dos 10; `sim/run.sh so <programa>` ou `sim/run.sh menu ...`) |
+| `so.c` | o SO do Marco 3: pergunta nas chaves o modo (com ou sem preempção), quantos programas e quais; carrega cada um do HD na memória de instruções e os roda em round-robin, uma rodada só, mostrando no LCD qual está rodando (fora dos 10; `sim/run.sh so <programa>` ou `sim/run.sh menu ...`) |
 
 Os binários de referência ficam em `binarios/`. Para validar, rode no WSL
 `bash ../ProcessadorMips/sim/run.sh todos`, que executa os 10 no processador simulado.

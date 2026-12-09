@@ -29,7 +29,6 @@ void main(void)
         i = i + 1;
     }
     
-    /* Encontra o maior */
     maior = encontrarMaior(4);
     output(maior);
 }

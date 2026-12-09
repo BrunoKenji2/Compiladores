@@ -8,7 +8,7 @@
 
 arg aux;    // variavel auxiliar para guardar os argumentos atuais
 int *regs;   // registradores disponiveis
-Quad * quadPrimeiro = NULL; // ponteiro para o primeiro elemento da lista de quads
+Quad * quadPrimeiro = NULL;
 int quantLabel = 0;
 int b = 0;
 const char* OpString[] = {"add","sub","divi","mul","fun","endF","call","param","iff","label","jump","assign",
@@ -19,7 +19,7 @@ void desempilhaReg(){
     int i = 0;
     arg a1,a2;
     a2.type = Vazio;
-    for(i = 31;i>=0;i--){   // desempilha a pilha de regs
+    for(i = 31;i>=0;i--){
         if(regs[i] == 1){
             a1.type = Const;
             a1.conteudo.val = i;
@@ -131,37 +131,36 @@ void liberaRegs(char * registrador){
     r[0] = '0';
     r[1] = '0';
     i = atoi(r);
-    regs[i] = 0;    // libera o registrador
+    regs[i] = 0;
 
 }
 
 char * solicitaReg(){
     int i = 0;
     char * temp;
-    while(regs[i] != 0 && i < 32){  //verifica se o registrador está disponivel
+    while(regs[i] != 0 && i < 32){
         i++;
     }
     if(i == 32){
         printf("ERRO: Registradores insuficientes\n");
         return NULL;
     }else{
-        regs[i] = 1;    // marca o registrador como ocupado
-        temp = (char*)malloc(5*sizeof(char)); // aloca espaço para o registrador
-        sprintf(temp,"$t%d",i); // formata o nome do registrador
+        regs[i] = 1;
+        temp = (char*)malloc(5*sizeof(char));
+        sprintf(temp,"$t%d",i);
     }
     return temp;
 }
 
-// retorno o nome da label
 char *cria_label(){
     
     char* lab =(char*)malloc((quantLabel%10 + 2)*sizeof(char)); //calculo para que a quantidade de digitos do char seja suficiente
     char* n = (char*)malloc((quantLabel%10 + 1)*sizeof(char));
-    sprintf(n,"%d",quantLabel); // transforma quantLabel em string e armazena no n
+    sprintf(n,"%d",quantLabel);
 
-        lab[0] = 'L'; // coloca o L no inicio do label
-        strcat(lab,n); // concatena o L com o numero
-        quantLabel++; // incrementa a quantidade de labels
+        lab[0] = 'L';
+        strcat(lab,n);
+        quantLabel++;
         return lab;
     }
 
@@ -183,11 +182,11 @@ char *cria_label(){
                 condicaoFalsa.conteudo.nome = (char*)malloc(strlen(guardaLabel)*sizeof(char));
                 strcpy(condicaoFalsa.conteudo.nome,guardaLabel);
                 a2.type = Void;
-                insereQuad(iff,a1,condicaoFalsa,a2); // insere o iff
+                insereQuad(iff,a1,condicaoFalsa,a2);
 
                 geraCodigo(t->filho[1]);    // bloco do if
 
-                if(t->filho[2] != NULL){    // se tiver else
+                if(t->filho[2] != NULL){
                     /*
                     coloca o jump para pular o else(indica o fim o bloco if e add o label de inicio do else)
                     gera codigo do bloco do else
@@ -229,11 +228,11 @@ char *cria_label(){
                 }
 
                 if(t->filho[0]->kind.exp == VetIdK){
-                    a1.type = String;   // pega o escopo do vetor
+                    a1.type = String;
                     a1.conteudo.nome  = (char*)malloc(strlen(t->filho[0]->escopo)*sizeof(char));
                     strcpy(a1.conteudo.nome,t->filho[0]->escopo);
 
-                    a2.type = String;   //  pega o nome do vetor
+                    a2.type = String;
                     a2.conteudo.nome = (char*)malloc(strlen(t->filho[0]->attr.nome)*sizeof(char));
                     strcpy(a2.conteudo.nome,t->filho[0]->attr.nome);
 
@@ -263,7 +262,7 @@ char *cria_label(){
 
                 }
             break;
-            case FuncaoK:   // declaração de funcao
+            case FuncaoK:
                 a1.type = String;
                 a1.conteudo.nome = (char*)malloc(strlen(t->attr.nome)*sizeof(char));
                 strcpy(a1.conteudo.nome,t->attr.nome);
@@ -282,26 +281,26 @@ char *cria_label(){
                 insereQuad(label, labelFim, vazio, vazio);
                 
                 insereQuad(endF,a1,a2,a2);
-                liberaRegEndFun();  // libera os registradores usados na função
+                liberaRegEndFun();
             break;
-            case VarK : //declaração de variavel
-                a1.type = String;//escopo da var
+            case VarK :
+                a1.type = String;
                 a1.conteudo.nome = (char*)malloc(strlen(t->escopo)*sizeof(char));
                 strcpy(a1.conteudo.nome,t->escopo);
 
-                a2.type = String;   // nome da var
+                a2.type = String;
                 a2.conteudo.nome = (char*)malloc(strlen(t->attr.nome)*sizeof(char));
                 strcpy(a2.conteudo.nome,t->attr.nome);
 
                 a3.type = Vazio;
                 insereQuad(allocaMemVar,a1,a2,a3);  // não usa reg pra alocar na memoria
             break;
-            case VetK :     //aloca vetor
-                a1.type = String;   // escopo do vetor
+            case VetK :
+                a1.type = String;
                 a1.conteudo.nome = (char*)malloc(strlen(t->escopo)*sizeof(char));
                 strcpy(a1.conteudo.nome,t->escopo);
 
-                a2.type = String;   // nome do vetor
+                a2.type = String;
                 a2.conteudo.nome = (char*)malloc(strlen(t->attr.nome)*sizeof(char));
                 strcpy(a2.conteudo.nome,t->attr.nome);
 
@@ -322,7 +321,7 @@ char *cria_label(){
                 strcpy(a1.conteudo.nome,inicioW);
 
                 a2.type = Vazio;
-                insereQuad(label,a1,a2,a2);    // cria o label do while
+                insereQuad(label,a1,a2,a2);
 
                 geraCodigo(t->filho[0]);    // condição do while
                 a1 = aux;
@@ -333,22 +332,22 @@ char *cria_label(){
                 strcpy(condicaoFalsa.conteudo.nome,fimW);
 
                 a2.type = Vazio;
-                insereQuad(iff,a1,condicaoFalsa,a2); // insere o iff
+                insereQuad(iff,a1,condicaoFalsa,a2);
                 geraCodigo(t->filho[1]);    // corpo do while
                 
                 a1.type = String;
                 a1.conteudo.nome = (char*)malloc(strlen(inicioW)*sizeof(char));
                 strcpy(a1.conteudo.nome,inicioW);
                 a2.type = Vazio;
-                insereQuad(jump,a1,a2,a2); // volta para o inicio do while
-                insereQuad(label,condicaoFalsa,a2,a2); // cria o label do fim do while
+                insereQuad(jump,a1,a2,a2);
+                insereQuad(label,condicaoFalsa,a2,a2);
 
 
             break;
             case ReturnK:
-                if(t->filho[0] != NULL){    // caso retorne algo
-                    geraCodigo(t->filho[0]); //calcula o retorno
-                    a1 = aux;   // pega o valor do retorno
+                if(t->filho[0] != NULL){
+                    geraCodigo(t->filho[0]);
+                    a1 = aux;
                     char retorno[10] = "$rf"; // endereço de retorno
                     a2.conteudo.nome = (char*)malloc(10*sizeof(char));
                     a2.type = String;
@@ -360,10 +359,10 @@ char *cria_label(){
                 // NOVO: Gerar jump para o final da função após return
                 a1.type = String;
                 a1.conteudo.nome = (char*)malloc(20*sizeof(char));
-                sprintf(a1.conteudo.nome, "END_%s", t->escopo); // cria label para final da função
+                sprintf(a1.conteudo.nome, "END_%s", t->escopo);
                 a2.type = Vazio;
                 destino.type = Vazio;
-                insereQuad(jump, a1, a2, destino); // jump para o final da função
+                insereQuad(jump, a1, a2, destino);
             break;
             case CallK:
                 int nParam = 0;
@@ -371,11 +370,11 @@ char *cria_label(){
                     TreeNode* t_aux;
                     t_aux = t->filho[0];
                     while(t_aux != NULL){
-                        nParam++;   //conta quantidade de parametros
+                        nParam++;
                         switch (t_aux->nodeKind)
                         {
                         case StmtK:
-                            geraCodigoStmt(t_aux);    // gera o codigo do parametro
+                            geraCodigoStmt(t_aux);
                         break;
                         case ExpK:
                             geraCodigoExp(t_aux);   
@@ -390,7 +389,7 @@ char *cria_label(){
 
                 a1.type = String;
                 a1.conteudo.nome = (char*)malloc(strlen(t->attr.nome)*sizeof(char));
-                strcpy(a1.conteudo.nome,t->attr.nome);  // nome da func
+                strcpy(a1.conteudo.nome,t->attr.nome);
                 a2.type = Const; // n de parametros
                 a2.conteudo.val = nParam;
                 destino.type = Vazio;
@@ -416,7 +415,7 @@ char *cria_label(){
     }
 
     void geraCodigoExp(TreeNode *t){
-        arg a1,a2,destino;  // argumentos de referencia
+        arg a1,a2,destino;
         char* regDestino;
         if(t == NULL){
             return;
@@ -442,15 +441,11 @@ char *cria_label(){
 
             break;
         case IdK:
-            /*
-            aux.type = String;
-            aux.conteudo.nome = copyString(t->attr.nome);
-            */
             break;
         case VarIdK:
             // carregar a variavel no registrador, precisa mostrar o escopo (interrogação)
-            a1.type = String;// escopo da var a ser carregada
-            a2.type = String;// nome da var
+            a1.type = String;
+            a2.type = String;
             a1.conteudo.nome =(char*)malloc(strlen(t->escopo)*sizeof(char));
             strcpy(a1.conteudo.nome,t->escopo);
             a2.conteudo.nome = (char*)malloc(strlen(t->attr.nome)*sizeof(char));
@@ -466,8 +461,8 @@ char *cria_label(){
             
             // carregar o vetor no registrador
             
-            a1.type = String;   // escopo do vetor
-            a2.type = String;   // nome do vetor
+            a1.type = String;
+            a2.type = String;
             a1.conteudo.nome = (char*)malloc(strlen(t->escopo)*sizeof(char));
             strcpy(a1.conteudo.nome,t->escopo);
             a2.conteudo.nome = (char*)malloc(strlen(t->attr.nome)*sizeof(char));
@@ -476,7 +471,7 @@ char *cria_label(){
             regDestino = solicitaReg();
             destino.type = String;
             destino.conteudo.nome = (char*)malloc(strlen(regDestino)*sizeof(char));
-            strcpy(destino.conteudo.nome,regDestino);   //nome do registrador de destino salvo
+            strcpy(destino.conteudo.nome,regDestino);
             insereQuad(loadVar,a1,a2,destino);  //carrega a var com o endereço do vet
 
             a1 = destino; // a1 vai carregar o endereço base no loadVet
@@ -502,10 +497,6 @@ char *cria_label(){
 
             break;
         case TypeK:
-                /*if(t->filho[0]->nodeKind == ExpK){
-                    printf("%d \n",t->filho[0]->kind.exp);
-                }
-                printf("%d \n",t->filho[0]->kind.stmt);*/
                 geraCodigo(t->filho[0]);    // o filho do tipo é o que vai ter o valor
             break;
         default:
@@ -515,7 +506,6 @@ char *cria_label(){
 
 void geraCodigo(TreeNode* raiz){
     if(raiz == NULL){
-        //return;   
     }else{
         switch(raiz->nodeKind){
             case StmtK:

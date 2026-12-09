@@ -8,6 +8,6 @@ char* printToken(TokenType token,const char* tokenString);
 void printTree(TreeNode * tree);
 void printTreeR( TreeNode * tree );
 char * copyString(char * s); // copia string, talvez de erro
-void insereEscopo(TreeNode * t, char * escopo); // coloca escopo
+void insereEscopo(TreeNode * t, char * escopo);
 int ehBuiltin(const char * nome); // funcao que o compilador traduz direto em instrucao (input, lerHD...)
 #endif

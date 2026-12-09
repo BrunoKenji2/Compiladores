@@ -25,9 +25,9 @@ int teste;
 int numeroDeParametros = 0;
 int flagAlocGlobal = 1; // flag para saber se eu estou alocando variaveis globais ou nao
 int flagAlocacaoParam = 0; // flag para saber se eu estou alocando parametros ou nao
-char * ListaInstStr[47] = {"add","addi","sub","subi","mult","multi","div","divi","and","andi","or","ori",
+char * ListaInstStr[50] = {"add","addi","sub","subi","mult","multi","div","divi","and","andi","or","ori",
 "slt","sgt","slet","sget","set","sdt","sgti","sleti","sgeti","seti","sdti","sll","srl","slti",
-"mod","jr","modi","bltz","bgtz","beqz","beq","bne","lw","sw","jump","jal","halt","nop","input","output","lui","setLcd","lhd","swi","secao"};
+"mod","jr","modi","bltz","bgtz","beqz","beq","bne","lw","sw","jump","jal","halt","nop","input","output","lui","lcd","lhd","swi","secao","jalr","mfc0","quantum"};
 
 // 32..63 so aparecem em salvaContexto/restauraContexto: no SO, o registrador
 // 32 + r e o registrador r do programa (../ProcessadorMips/CPU.v, bit 5 do banco).
@@ -56,7 +56,6 @@ void insereInstJ(instrucao inst, char * label){
 }
 
 void insereInstR(instrucao inst,registradores reg1,registradores reg2,registradores reg3){
-    // primeira instrucao é sempre um jump para o main
         NoInstrucao * novo = (NoInstrucao*)malloc(sizeof(NoInstrucao));
         novo->inst = inst;
         novo->reg1 = reg1;
@@ -71,7 +70,6 @@ void insereInstR(instrucao inst,registradores reg1,registradores reg2,registrado
 }
 
 void insereInstI(instrucao inst,registradores reg1,registradores reg2,char* imediato){
-    // primeira instrucao é sempre um jump para o main
         if(primeiraInstrucao == NULL){
         primeiraInstrucao = (NoInstrucao*)malloc(sizeof(NoInstrucao));
         primeiraInstrucao->inst = inst;
@@ -121,21 +119,8 @@ void insereInstIO(instrucao inst,registradores reg){
     numLinhas++;
 }
 
-void insereInstLcd(instrucao inst, char * param){
-    //primeira instrução sempre é um addi para os sp e fp
-    NoInstrucao * novo = (NoInstrucao*)malloc(sizeof(NoInstrucao));
-    novo->inst = inst;
-    novo->imediato = (char *)malloc(sizeof(char)*(strlen(param)+1));
-    strcpy(novo->imediato,param);
-    novo->prox = NULL;
-    novo->tipo = 4;
-    ultimaInstrucao->prox = novo;
-    ultimaInstrucao = novo;
-    numLinhas++;
-}
 
 registradores pegaRegistrador(char * reg){
-    //char teste[4] = "$t0";  // falta arrumar, não sei porque funciona, mas sem isso o strcmp nao roda
     if(strcmp(reg,"$zero") == 0){
         return $zero;
     }else if(strcmp(reg,"$t0") == 0){
@@ -201,7 +186,7 @@ registradores pegaRegistrador(char * reg){
     }else if(strcmp(reg,"$t30") == 0){
         return $ra;
     }
-    return 99; // ERRO
+    return 99;
 } 
 
 void criaLabel(char * label){
@@ -274,24 +259,23 @@ variavel * criaVariavel(char * nome, int posMemoria, int posMemEscopo){
 void insereVar(char * nomeVar, char* nomeEscopo, int posMemoria, int memSize){
     escopos * escopo = procuraEscopo(nomeEscopo);
     if(primeiroEscopo == NULL){
-        primeiroEscopo = criaEscopo(nomeEscopo);    // sem nenhum escopo criado
+        primeiroEscopo = criaEscopo(nomeEscopo);
         ultimoEscopo = primeiroEscopo;
         escopo = primeiroEscopo;
         escopo->mem = 0;
     }else{
         if(escopo == NULL){
-            escopo = criaEscopo(nomeEscopo);    // escopo ainda não foi criado
+            escopo = criaEscopo(nomeEscopo);
             ultimoEscopo->prox = escopo;
             ultimoEscopo = escopo;
             escopo->mem = 0;
 
         }
     }
-    escopo->mem = escopo->mem + memSize; // aloca 1 para cada variavel
+    escopo->mem = escopo->mem + memSize;
     variavel * aux = escopo->variaveis;
     if(strcmp(nomeEscopo,"global") == 0){
         if(aux == NULL){
-            //se ainda nao ha variaveis
             escopo->variaveis = criaVariavel(nomeVar,63-memLocG,memLocG);
         }else{
             while(aux->prox != NULL && aux != NULL){
@@ -299,7 +283,7 @@ void insereVar(char * nomeVar, char* nomeEscopo, int posMemoria, int memSize){
             }
         aux->prox = criaVariavel(nomeVar,63-memLocG,memLocG);
         }
-    memLocG = memLocG + memSize; // atualiza o valor da memoria global
+    memLocG = memLocG + memSize;
 
     }else if(strcmp(nomeEscopo,"main") == 0){
         if(aux == NULL){
@@ -330,7 +314,7 @@ int pegaPosMemoria(char* nomeVar,char* nomeEscopo)
     variavel * aux = escopo->variaveis;
     while(aux != NULL){
         if(strcmp(aux->nome,nomeVar) == 0){
-            return aux->posicaoMemEscopo; // retorna a posição de memória da variável em relação ao fp
+            return aux->posicaoMemEscopo;
         }
         aux = aux->prox;
     }
@@ -368,7 +352,6 @@ int dobraConst(Quad* q){
  NoInstrucao * geraAssembly(Quad* q){
     char temp[50];
     char temp2[50];
-    char * paramLcd;
     insereInstI(ADDI,$sp,$sp,"0");
     insereInstI(ADDI,$fp,$fp,"0");
     while(flagAlocGlobal == 1)
@@ -416,7 +399,7 @@ int dobraConst(Quad* q){
         else
         {
             flagAlocGlobal = 0;
-            insereInstJ(JUMP,"main");  // vai direto para o main
+            insereInstJ(JUMP,"main");
         }
         
     }
@@ -426,15 +409,12 @@ int dobraConst(Quad* q){
         //Intruções R
         if(q->op == add){
             if(q->arg1.type == String && q->arg2.type == String){
-                // add -> rt = rd + rs
                 insereInstR(ADD,pegaRegistrador(q->arg1.conteudo.nome),pegaRegistrador(q->arg2.conteudo.nome),pegaRegistrador(q->out.conteudo.nome));
             }else if(q->arg1.type == String && q->arg2.type == Const){
-                // addi -> rt = rs + immediate
                 sprintf(temp,"%d",q->arg2.conteudo.val);
                 insereInstI(ADDI,pegaRegistrador(q->arg1.conteudo.nome),pegaRegistrador(q->out.conteudo.nome),temp);
 
             }else if(q->arg2.type ==  String && q->arg1.type == Const){
-                // addi
                 sprintf(temp,"%d",q->arg1.conteudo.val);
                 insereInstI(ADDI,pegaRegistrador(q->arg2.conteudo.nome),pegaRegistrador(q->out.conteudo.nome),temp);
             }else{
@@ -445,16 +425,13 @@ int dobraConst(Quad* q){
         if(q->op == sub){
             
             if(q->arg1.type == String && q->arg2.type == String){
-                //sub
                 insereInstR(SUBB,pegaRegistrador(q->arg1.conteudo.nome),pegaRegistrador(q->arg2.conteudo.nome),pegaRegistrador(q->out.conteudo.nome));
 
             }else if(q->arg1.type == Const && q->arg2.type == String){
-                // subi
                 sprintf(temp,"%d",q->arg1.conteudo.val);
                 insereInstI(SUBI,pegaRegistrador(q->arg2.conteudo.nome),pegaRegistrador(q->out.conteudo.nome),temp);
             
             }else if(q->arg1.type == String && q->arg2.type == Const){
-                // subi
                 sprintf(temp,"%d",q->arg2.conteudo.val);
                 insereInstI(SUBI,pegaRegistrador(q->arg1.conteudo.nome),pegaRegistrador(q->out.conteudo.nome),temp);
             }else{
@@ -465,15 +442,12 @@ int dobraConst(Quad* q){
         if(q->op == divi){
 
             if(q->arg1.type == String && q->arg2.type == String){
-                // div
                 insereInstR(DIVV,pegaRegistrador(q->arg1.conteudo.nome),pegaRegistrador(q->arg2.conteudo.nome),pegaRegistrador(q->out.conteudo.nome));
         
             }else if(q->arg1.type == Const && q->arg2.type == String){
-                // divi
                 sprintf(temp,"%d",q->arg1.conteudo.val);
                 insereInstI(DIVI,pegaRegistrador(q->arg2.conteudo.nome),pegaRegistrador(q->out.conteudo.nome),temp);
             }else if(q->arg1.type == String && q->arg2.type == Const){
-                // divi
                 sprintf(temp,"%d",q->arg2.conteudo.val);
                 insereInstI(DIVI,pegaRegistrador(q->arg1.conteudo.nome),pegaRegistrador(q->out.conteudo.nome),temp);
             }else{
@@ -484,16 +458,13 @@ int dobraConst(Quad* q){
         if(q->op == mul){
 
             if(q->arg1.type == String && q->arg2.type == String){
-                // mul
                 insereInstR(MULT,pegaRegistrador(q->arg1.conteudo.nome),pegaRegistrador(q->arg2.conteudo.nome),pegaRegistrador(q->out.conteudo.nome));
             }else if(q->arg1.type == Const && q->arg2.type == String){
-                // multi
                 sprintf(temp,"%d",q->arg1.conteudo.val);
                 insereInstI(MULTI,pegaRegistrador(q->arg2.conteudo.nome),pegaRegistrador(q->out.conteudo.nome),temp);
 
             }else if(q->arg1.type == String && q->arg2.type == Const){
-                // multi
-                sprintf(temp,"%d",q->arg2.conteudo.val); //transofrma o int em char
+                sprintf(temp,"%d",q->arg2.conteudo.val);
                 insereInstI(MULTI,pegaRegistrador(q->arg1.conteudo.nome),pegaRegistrador(q->out.conteudo.nome),temp);
             }else{
                 // mul de dois imediatos não foi implementada
@@ -507,7 +478,7 @@ int dobraConst(Quad* q){
         
         
         if(q->op == call){
-            int numParam = q->arg2.conteudo.val; // pega o numero de parametros da chamada
+            int numParam = q->arg2.conteudo.val;
             char * paramList[numParam];
             int tiposParam[numParam];
             int i = 0;
@@ -518,7 +489,7 @@ int dobraConst(Quad* q){
             }else if(!strcmp(q->arg1.conteudo.nome,"output")){
                 if(pilhaParam->topo->tipo == 0){
                     insereInstI(ADDI,$zero,$aux,desempilhar(pilhaParam));
-                    insereInstIO(OUTPUT,$aux);  // desempilha os parametros imediatos, carregando eles no aux e joga o output
+                    insereInstIO(OUTPUT,$aux);
                 }else if(pilhaParam->topo->tipo == 1){
                     // desempilha o registrador e joga no output -- tipo = 1 => output é um registrador
                     insereInstIO(OUTPUT,pegaRegistrador(desempilhar(pilhaParam)));
@@ -546,13 +517,29 @@ int dobraConst(Quad* q){
                     insereInstI(SWI,pegaRegistrador(desempilhar(pilhaParam)),valor,"0");
                 }
             }else if(!strcmp(q->arg1.conteudo.nome,"executar")){
-                // executar(endereco): salta para o programa carregado. Constante vira
-                // JAL (o $ra sai no banco do usuario -- PLANO-SO.md, "modo derivado do
-                // PC"); registrador vira JR, para o Marco 3 retomar um processo no EPC.
+                // executar(endereco): salta para o programa carregado e grava o $ra do
+                // SO (o JAL/JALR ainda e instrucao do SO: modo preso a instrucao,
+                // PLANO-SO.md item 4b). O HALT ou o timer voltam para depois desta
+                // chamada. Constante vira JAL; registrador (o EPC do Marco 3) vira JALR.
                 if(pilhaParam->topo->tipo == 0){
                     insereInstJ(JAL,desempilhar(pilhaParam));
                 }else{
-                    insereInstR(JR,pegaRegistrador(desempilhar(pilhaParam)),$zero,$zero);
+                    insereInstR(JALR,pegaRegistrador(desempilhar(pilhaParam)),$zero,$zero);
+                }
+            }else if(!strcmp(q->arg1.conteudo.nome,"lerEPC")
+                  || !strcmp(q->arg1.conteudo.nome,"lerCausa")){
+                // lerEPC() / lerCausa(): $rf <- EPC (onde o programa parou) ou CAUSA
+                // (1 = HALT, 2 = timer). MFC0 rt, imm: o imediato so escolhe qual dos
+                // dois; o valor vem do ProgramCounter por fio (entrada H do MUX8).
+                insereInstI(MFC0,$zero,$rf,strcmp(q->arg1.conteudo.nome,"lerEPC") ? "1" : "0");
+            }else if(!strcmp(q->arg1.conteudo.nome,"definirQuantum")){
+                // definirQuantum(q): o programa roda q instrucoes e volta ao SO; 0 desliga
+                // a preempcao. QUANTUM rs (so tem efeito no SO); constante passa por $aux.
+                if(pilhaParam->topo->tipo == 0){
+                    insereInstI(ADDI,$zero,$aux,desempilhar(pilhaParam));
+                    insereInstIO(QUANTUM,$aux);
+                }else{
+                    insereInstIO(QUANTUM,pegaRegistrador(desempilhar(pilhaParam)));
                 }
             }else if(!strcmp(q->arg1.conteudo.nome,"definirSecao")){
                 // definirSecao(s): o programa passa a usar a secao s da RAM. SECAO rs
@@ -582,17 +569,31 @@ int dobraConst(Quad* q){
                     sprintf(temp,"%d",r);
                     insereInstI(inst,base,(registradores)(32 + r),temp);
                 }
-            }else if(!strcmp(q->arg1.conteudo.nome,"setLcd")){
-                paramLcd = (char*)malloc(strlen(pilhaParam->topo->parametro)*sizeof(char));
-                strcpy(paramLcd,desempilhar(pilhaParam));
-                insereInstLcd(SETLCD,paramLcd);
+            }else if(!strcmp(q->arg1.conteudo.nome,"mostrarLcd")){
+                // mostrarLcd(frase, numero): o LCD mostra a frase (constante: vai no
+                // imediato) com o numero (rs; constante passa por $aux). LCD rs, imm,
+                // so no SO. As frases estao no ../ProcessadorMips/LCD.v. Os parametros
+                // saem da pilha ao contrario: numero primeiro.
+                registradores numero;
+                if(pilhaParam->topo->tipo == 0){
+                    insereInstI(ADDI,$zero,$aux,desempilhar(pilhaParam));
+                    numero = $aux;
+                }else{
+                    numero = pegaRegistrador(desempilhar(pilhaParam));
+                }
+                if(pilhaParam->topo->tipo == 0){
+                    insereInstI(LCD,numero,$zero,desempilhar(pilhaParam));
+                }else{
+                    printf("ERRO: mostrarLcd precisa de uma frase constante (o numero dela vai na instrucao)\n");
+                    desempilhar(pilhaParam);
+                }
             }else{
                 //chamada de função => salva o numero de parametros para desempilhar ao allocar os parametros na funcao
                 
                  for(i = 0; i < numParam; i++){
-                     tiposParam[i] = pilhaParam->topo->tipo; // guarda o tipo do parametro
+                     tiposParam[i] = pilhaParam->topo->tipo;
                      paramList[i] = (char*)malloc(strlen(pilhaParam->topo->parametro)*sizeof(char));
-                     strcpy(paramList[i],desempilhar(pilhaParam)); // desempilha os parametros 
+                     strcpy(paramList[i],desempilhar(pilhaParam));
                  }
                  int contAux = 0;
                  for(i = numParam; i > 0; i--)
@@ -601,17 +602,15 @@ int dobraConst(Quad* q){
                     /*
                         sw sempre com 2 a mais dando espaco para o ra e o fp que sao obrigatorios, e depois nos allocaMem o $sp sera atualizado de verdade
                     */
-                    sprintf(temp,"%d",2+contAux); // cria o nome do parametro
+                    sprintf(temp,"%d",2+contAux);
                      if(tiposParam[i-1] == 0)
                      {
                         
-                         //insereVar(temp,q->arg1.conteudo.nome,refParam,1); // insere a variavel no escopo
-                         insereInstI(ADDI,$zero,$aux,paramList[i-1]); // transforma o valor imediato em string
-                         insereInstI(SW,$sp,$aux,temp); // armazena o parametro na pilha
+                         insereInstI(ADDI,$zero,$aux,paramList[i-1]);
+                         insereInstI(SW,$sp,$aux,temp);
                      }else
                      {
                          // tipo 1 => registrador
-                         //insereVar(temp,q->arg1.conteudo.nome,refParam,1); // insere a variavel no escopo
                          insereInstI(SW,$sp,pegaRegistrador(paramList[i-1]),temp);
                      }
                      contAux++;
@@ -627,7 +626,6 @@ int dobraConst(Quad* q){
             if(pilhaParam == NULL){
                 pilhaParam =(Pilha*)malloc(sizeof(Pilha));
                 inicializarPilha(pilhaParam);
-                //empilhar(pilhaParam,q->arg1.conteudo.nome);
             }
             
             if(q->arg1.type == Const){
@@ -643,7 +641,6 @@ int dobraConst(Quad* q){
         if(q->op == move){
             if(q->arg1.type == Const){
                 sprintf(temp,"%d",q->arg1.conteudo.val);
-                //adiciona o valor imediato no registrador com o ADDI
                 insereInstI(ADDI,$zero,pegaRegistrador(q->arg2.conteudo.nome),temp);
             }else{
                 // move -> copia o valor de um registrador para outro
@@ -702,10 +699,8 @@ int dobraConst(Quad* q){
         {
             if(q->arg1.type == String && q->arg2.type == String)
             {
-                // rt = rd == rs
                 insereInstR(SET,pegaRegistrador(q->arg1.conteudo.nome),pegaRegistrador(q->arg2.conteudo.nome),pegaRegistrador(q->out.conteudo.nome));
             }
-            // se for um imediato, carrega no aux e faz a operação
             else if(q->arg1.type == Const && q->arg2.type == String)
             {
                 sprintf(temp,"%d",q->arg1.conteudo.val);
@@ -718,55 +713,22 @@ int dobraConst(Quad* q){
                 insereInstR(SET,pegaRegistrador(q->arg1.conteudo.nome),$aux,pegaRegistrador(q->out.conteudo.nome));
             }
         }
-        /*
-        if(q->op ==  set){ //igual
-            if(q->arg1.type == String && q->arg2.type == String){
-                // set
-                if(q->prox->op == iff){
-                    insereInstR(ADDI,$zero,pegaRegistrador(q->arg1.conteudo.nome),$aux);
-                    strcpy(q->prox->arg1.conteudo.nome,q->arg2.conteudo.nome);
-                }else{
-                    insereInstR(SET,pegaRegistrador(q->arg1.conteudo.nome),pegaRegistrador(q->arg2.conteudo.nome),pegaRegistrador(q->out.conteudo.nome));
-                }
-
-            }else if(q->arg1.type == Const && q->arg2.type == String){
-                sprintf(temp,"%d",q->arg1.conteudo.val);
-                if(q->prox->op == iff){
-                    insereInstI(ADDI,$zero,$aux,temp);
-                    strcpy(q->prox->arg1.conteudo.nome,q->arg2.conteudo.nome);
-                }else{
-                insereInstI(SETI,pegaRegistrador(q->arg2.conteudo.nome),pegaRegistrador(q->out.conteudo.nome),temp);
-                }
-            }else if(q->arg1.type == String && q->arg2.type ==  Const){
-                sprintf(temp,"%d",q->arg2.conteudo.val);
-                if(q->prox->op == iff){
-                    insereInstI(ADDI,$zero,$aux,temp);
-                    strcpy(q->prox->arg1.conteudo.nome,q->arg1.conteudo.nome);
-                }else{
-                    insereInstI(SETI,pegaRegistrador(q->arg1.conteudo.nome),pegaRegistrador(q->out.conteudo.nome),temp);
-                }
-            }else{
-            
-            }
-        }
-        */
 
         if(q->op ==  fun){
             criaLabel(q->arg1.conteudo.nome);
             if(strcmp("main",q->arg1.conteudo.nome) != 0){ 
                 insereInstI(SW,$sp,$ra,"0"); 
                 insereInstI(ADDI,$sp,$sp,"1");
-                insereVar("$ra",q->arg1.conteudo.nome,0,1);    
-                // armazena o endereço de retorno na pilha na memoria para não perder e att o sp
+                insereVar("$ra",q->arg1.conteudo.nome,0,1);
 
-                insereInstI(SW,$sp,$fp,"0"); // armazena o $fp na pilha
-                insereInstI(ADDI,$sp,$sp,"1"); // incrementa o sp
+                insereInstI(SW,$sp,$fp,"0");
+                insereInstI(ADDI,$sp,$sp,"1");
                 insereVar("$fp",q->arg1.conteudo.nome,0,1);
                 insereInstI(SUBI,$sp,$fp,"2"); //calculo do novo $fp, guardando o antigo $fp
                 if(q->prox->op == allocaMemVar || q->prox->op == allocaMemVet)
                 {
                     //alocacao de parametros sempre ocorre apos o fun
-                    flagAlocacaoParam = 1; // flag para indicar que tem alocação de variaveis
+                    flagAlocacaoParam = 1;
                 }
             }
         }
@@ -776,14 +738,11 @@ int dobraConst(Quad* q){
             if(strcmp("main",q->arg1.conteudo.nome)){
                 escopos * guardaNo = procuraEscopo(q->arg1.conteudo.nome); 
                 sprintf(temp,"%d",guardaNo->mem);
-                insereInstI(SUBI,$sp,$sp,temp); // reseta o $sp
-                insereInstI(LW,$fp,$ra,"0");    // carrega o endereço de retorno que estava salvo na memoria, indicado por $fp
+                insereInstI(SUBI,$sp,$sp,temp);
+                insereInstI(LW,$fp,$ra,"0");
                 insereInstI(LW,$fp,$fp,"1");    // apos a execução da função o $fp volta para a sua origem 
-                insereInstR(JR,$ra,$zero,$zero);  // incrementa o ponteiro da pilha
+                insereInstR(JR,$ra,$zero,$zero);
             }else{
-                /*
-                    Fim do main: add halt
-                */
                 insereInstR(HALT,$zero,$zero,$zero);
             }
 
@@ -795,7 +754,6 @@ int dobraConst(Quad* q){
         */
 
         if(q->op == allocaMemVar){
-            //declaração de variavel
             /*
                 falta a inserção das variaveis em lista com a posição da memoria em que elas estão
             */
@@ -807,14 +765,14 @@ int dobraConst(Quad* q){
             }else{
                 if(flagAlocacaoParam == 1)
                 {
-                    insereInstI(ADDI,$sp,$sp,"1"); // incrementa o sp para alocar a variavel
+                    insereInstI(ADDI,$sp,$sp,"1");
                     insereVar(q->arg2.conteudo.nome,q->arg1.conteudo.nome,0,1);
                     if(q->prox->op == allocaMemVet || q->prox->op == allocaMemVar)
                     {
                         // se for alocação de variaveis, incrementa o sp => unico problema é caso tenha alocacao de memoria logo apos a alocacao dos param -> mas como é mais para inicializar não há problema
-                        flagAlocacaoParam = 1; // reseta a flag
+                        flagAlocacaoParam = 1;
                     }else{
-                        flagAlocacaoParam = 0; // reseta a flag
+                        flagAlocacaoParam = 0;
                     }
                 }else{                
                 insereInstI(SW,$sp,$zero,"0"); // deixa a posição de memoria guardada e atribui o valor 0 para elas
@@ -842,15 +800,15 @@ int dobraConst(Quad* q){
             }else{
                     if(q->out.conteudo.val > 0){
                     
-                        sprintf(temp,"%d",q->out.conteudo.val); // pega o numero de posições e multiplica por 4
+                        sprintf(temp,"%d",q->out.conteudo.val);
                         insereInstI(SW,$sp,$zero,0);
-                        insereInstI(ADDI,$sp,$sp,temp); // incrementa o sp para o tamanho do vetor
+                        insereInstI(ADDI,$sp,$sp,temp);
                         insereVar(q->arg2.conteudo.nome,q->arg1.conteudo.nome,0,q->out.conteudo.val);
 
                     }else if(q->out.conteudo.val == 0){
                         //allocacao de vetor como parametro
-                        insereVar(q->arg2.conteudo.nome,q->arg1.conteudo.nome,0,1); //vetor parametro
-                        insereInstI(ADDI,$sp,$sp,"1"); // declarando o vetor
+                        insereVar(q->arg2.conteudo.nome,q->arg1.conteudo.nome,0,1);
+                        insereInstI(ADDI,$sp,$sp,"1");
                     }
             }
             
@@ -924,26 +882,9 @@ int dobraConst(Quad* q){
 
        if(q->op == empilha){
             //alteracoes => a funcao do empilha vai ser embutida no call
-        /*
-            if(q->arg1.type == Const){
-                sprintf(temp,"$t%d",q->arg1.conteudo.val);
-            }
-            //param  joga na pilha e o empilha da um store no registrador do param
-            insereInstI(SW,$sp,pegaRegistrador(temp),"0");
-            insereInstI(ADDI,$sp,$sp,"1");  // abre espaço na pilha e salva o valor do reg na pilha
-            sp = sp + 1;
-        */
         }
     
        if(q->op == desempilha){
-            /*
-            if(q->arg1.type == Const){
-                sprintf(temp,"$t%d",q->arg1.conteudo.val);
-            }
-            sp = sp + 4;
-            insereInstI(LW,pegaRegistrador(temp),$sp,"0");
-            insereInstI(ADDI,$sp,$sp,"4");  // fecha espaço na pilha e carrega o valor do reg na pilha
-            */
        }
        
         /*
@@ -962,7 +903,6 @@ int dobraConst(Quad* q){
     }
     
     imprimeInstrucoes();
-    //imprimeLabel();
     return primeiraInstrucao;
     
 }
@@ -996,8 +936,6 @@ void imprimeInstrucoes(){
             fprintf(f,"%s , %s , %s , %s \n",ListaInstStr[p->inst],ListaRegStr[p->reg1],ListaRegStr[p->reg2],p->imediato);
         }else if(p->tipo == 3){
             fprintf(f,"%s , %s \n",ListaInstStr[p->inst],ListaRegStr[p->reg1]);
-        }else if(p->tipo == 4){
-            fprintf(f,"%s , %s \n",ListaInstStr[p->inst],p->imediato);
         }
         p = p->prox;
         count++;
